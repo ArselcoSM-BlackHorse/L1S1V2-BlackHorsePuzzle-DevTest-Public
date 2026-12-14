@@ -1,0 +1,3272 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+  
+<link rel="preload" href="https://fonts.googleapis.com/css?family=Segoe+UI:400,700&display=swap" as="style" onload="this.rel='stylesheet'">  
+
+   <!-- ADD ini di <head> section index.html: -->
+<meta name="theme-color" content="#046064">
+<meta name="background-color" content="#0891b2">
+
+<!-- PWA meta tags -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Black Horse Puzzle">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="BlackHorse">
+
+<meta name="robots" content="noindex, nofollow">
+<script>
+  window.SandboxRuntime = { mode: 'sandbox', roundOneTrial: false, paymentTest: true };
+  window.BACKEND_URL = '';
+  window.SandboxBootstrapError = 'Sandbox test bootstrap could not be loaded.';
+</script>
+
+<!-- ✅ FAVICONS: yang lama -->
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes">
+    <title>Black Horse Puzzle</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="android-chrome-192x192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="android-chrome-512x512.png">
+    <link rel="icon" type="image/png" sizes="180x180" href="./apple-touch-icon.png">
+    <link rel="manifest" href="site.webmanifest">
+    <link rel="shortcut icon" href="favicon.ico">
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.70.0/dist/phaser.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script src="./configURL.js"></script>
+    <script src="./sandboxRoundOneBootstrap.js"></script>
+    <script>
+    // Tambahkan script deteksi Samsung di bawah favicon
+      document.addEventListener('DOMContentLoaded', function() {
+      var ua = navigator.userAgent.toLowerCase();
+      if (ua.includes('samsung')) {
+        document.body.classList.add('samsung');
+        console.log('✅ Samsung device detected: body.samsung applied');
+      }
+    });   
+
+    // === LOGIN UI SYNC ===
+    document.addEventListener('DOMContentLoaded', function() {
+      //const email = localStorage.getItem("email");
+      const isLoggedIn = window.SandboxRuntime?.mode === 'sandbox'
+        ? !!window.SandboxRuntime.client
+        : localStorage.getItem("user_logged_in") === "true";
+      const logoutBtn = document.getElementById("logoutBtn");
+
+      window.setLoginBoxVisibility = function(visible) {
+        const loginBox = document.getElementById("loginBox");
+        if (!loginBox) return;
+
+        loginBox.classList.toggle("hidden", !visible);
+        loginBox.style.display = visible ? "block" : "none";
+        loginBox.style.visibility = visible ? "visible" : "hidden";
+        loginBox.style.opacity = visible ? "1" : "0";
+        loginBox.style.pointerEvents = visible ? "auto" : "none";
+      };
+
+      //if (email) {
+      if (isLoggedIn) {
+        window.setLoginBoxVisibility(false);
+        logoutBtn.style.display = "inline-block";
+      } else {
+        window.setLoginBoxVisibility(true);
+        logoutBtn.style.display = "none";
+      }
+    });
+    </script>
+  
+  <style>
+     html, body {
+        /* Gunakan background netral/gelap sederhana agar tidak ada jeda warna yang kontras */
+        background: #110d08;/*#110d08*/
+        color: #e8a84f;
+        overflow-x: hidden !important;
+        width: 100vw !important;
+        max-width: 100vw !important;
+        margin: 0;
+        padding: 0;
+        overflow: auto;
+        height: 100%;
+      }
+
+      /*@keyframes loaderDustDrift {
+        0% {
+          transform: translate3d(-1.5%, 0, 0) scale(1);
+          filter: blur(0px);
+        }
+        100% {
+          transform: translate3d(1.5%, -1.5%, 0) scale(1.04);
+          filter: blur(1.2px);
+        }
+      }*/
+
+      .banner-container {
+        background: linear-gradient(180deg, rgba(43, 29, 20, 0.96) 0%, rgba(65, 43, 28, 0.92) 100%);
+        border: 1px solid rgba(79, 215, 232, 0.26);
+        box-shadow:
+          0 12px 48px rgba(0, 0, 0, 0.42)/*0,0,0,0.42*/,
+          0 0 22px rgba(79, 215, 232, 0.10),
+          inset 0 0 18px rgba(236, 141, 6, 0.08);
+      }
+
+      /* Mode Level 02 tetap ada untuk elemen UI jika dibutuhkan, tapi background dasar tetap netral */
+      html.level02-mode,
+      body.level02-mode {
+        background: #03202a;
+        color: #c7f6ff;
+      }
+
+      /* body.level02-mode #loader {
+        background: #053339;
+      } */
+
+      canvas {
+        display: block;
+        max-width: 100vw;
+        max-height: 100vh;
+        margin: 0 auto;
+      }
+
+  /* ==========Maintenance Overlay komentari jika pengumuman di desktop dan hp ================== */
+  /* Jika ada maintenance diaktifkan, gunakan kode di atas dan sesuaikan ukuran layar sesuai kebutuhan */
+  /* Tampilkan maintenance-overlay di layar kecil, sembunyikan landingOverlay dan loginBox */
+  @media (max-width: 1024px) {
+    #maintenance-overlay { display: none !important; }
+    /* Tanpa !important agar JS (landingOverlay.style.display='none' saat tombol Enter diklik) tetap bisa menyembunyikannya di HP */
+    #landingOverlay { display: flex; }
+    /*#loginBox { display: block !important; } muncul sementara lalu hilang */
+  }
+ 
+  @media (min-width: 1025px) {
+    #maintenance-overlay { display: none !important; }
+    /*window.setLoginBoxVisibility?.(true);
+    #loginBox { display: block !important; }*/
+  } 
+
+  /* =================== Login Box dan Verification Box ================== */
+  /* Style untuk Login Box, dari awal dibuat*/
+  #loginBox {
+  /* window.setLoginBoxVisibility?.(true); */
+  position: fixed;
+  top: 6%;
+  left: 88%;
+  transform: translate(-50%, -50%);
+  background: rgba(4, 55, 61, 0.98);
+  border-radius: 12px;
+  box-shadow: 0 4px 24px #00eaff32;
+  padding: 18px 24px 14px 24px;
+  min-width: 340px;
+  z-index: 1000;
+  display: none;
+  text-align: center;
+  border: 1.5px solid #00eaff;
+  backdrop-filter: blur(6px);
+} 
+.login-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+  
+#loginBox input[type="text"] {
+  width: 200px; /* Lebar input */
+  padding: 8px 10px;
+  border: 1.2px solid #00eaff;
+  border-radius: 7px;
+  font-size: 1em;
+  background: #053339;
+  color: #fff;
+  outline: none;
+  box-shadow: 0 0 6px #00eaff32 inset;
+  transition: border 0.2s;
+}
+#loginBox input[type="text"]:focus {
+  border: 1.2px solid #fff;
+}
+#loginBox button {
+  background: linear-gradient(90deg, #00eaff 0%, #0078ff 100%);
+  color: #fff;
+  border: none;
+  border-radius: 7px;
+  padding: 8px 22px;
+  font-size: 1em;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 0 12px #00eaff60;
+  letter-spacing: 1px;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+  #loginBox #logoutBtn {
+  background: #053339;
+  color: #fff;
+  border: 1px solid #00eaff;
+  border-radius: 7px;
+  padding: 8px 14px;
+  font-size: 0.95em;
+  margin-left: 6px;
+  cursor: pointer;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+#loginBox #logoutBtn:hover {
+  background: #00eaff;
+  color: #053339;
+}
+
+/* Verification Box mirip Login Box */
+#verificationBox {
+  position: absolute;
+  top: 120px; /* di bawah loginBox */
+  left: 50%;
+  transform: translate(-50%, 0);
+  background: rgba(4, 55, 61, 0.92);
+  border-radius: 12px;
+  box-shadow: 0 4px 24px #00eaff40;
+  padding: 18px 24px 14px 24px;
+  min-width: 340px;
+  z-index: 1000;
+  text-align: center;
+  border: 1.5px solid #00eaff;
+  backdrop-filter: blur(6px);
+  display: none;
+}
+
+/* Input kode verifikasi mirip login */
+#verificationBox input[type="text"] {
+  width: 200px;
+  padding: 8px 10px;
+  border: 1.2px solid #00eaff;
+  border-radius: 7px;
+  font-size: 1em;
+  background: #053339;
+  color: #fff;
+  outline: none;
+  box-shadow: 0 0 6px #00eaff40 inset;
+  transition: border 0.2s;
+}
+#verificationBox input[type="text"]:focus {
+  border: 1.2px solid #fff;
+}
+
+/* Tombol Verify mirip Login */
+#verifyBtn {
+  background: linear-gradient(90deg, #00eaff 0%, #0078ff 100%);
+  color: #fff;
+  border: none;
+  border-radius: 7px;
+  padding: 8px 22px;
+  font-size: 1em;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 0 12px #00eaff60;
+  letter-spacing: 1px;
+  transition: background 0.2s, box-shadow 0.2s;
+  margin-left: 10px;
+}
+#verifyBtn:hover {
+  background: linear-gradient(90deg, #0078ff 0%, #00eaff 100%);
+  box-shadow: 0 0 18px #00eaffcc;
+}
+
+/* Tombol Resend sejajar kanan, di bawah Verify */
+#resendVerificationBtn {
+  background: linear-gradient(90deg, #00eaff 0%, #0078ff 100%);
+  color: #fff;
+  border: none;
+  border-radius: 7px;
+  padding: 8px 22px;
+  font-size: 1em;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 0 12px #00eaff60;
+  letter-spacing: 1px;
+  transition: background 0.2s, box-shadow 0.2s;
+  margin-top: 12px;
+  float: right;
+  margin-right: 0;
+}
+#resendVerificationBtn:hover {
+  background: linear-gradient(90deg, #0078ff 0%, #00eaff 100%);
+  box-shadow: 0 0 18px #00eaffcc;
+}
+
+#logoutBtn {
+  background: #053339;
+  color: #fff;
+  border: 1px solid #00eaff;
+  border-radius: 7px;
+  padding: 7px 16px;
+  font-size: 0.95em;
+  cursor: pointer;
+  transition: background 0.2s, box-shadow 0.2s;
+  box-shadow: 0 0 8px #00eaff60;
+}
+#logoutBtn:hover {
+  background: #00eaff;
+  color: #181c24;
+}
+
+#loginBox button:hover {
+  background: linear-gradient(90deg, #0078ff 0%, #00eaff 100%);
+  box-shadow: 0 0 18px #00eaffcc;
+} 
+         
+#loginAgainBtn {
+  background: linear-gradient(90deg, #00eaff 0%, #0078ff 100%);
+  color: #fff;
+  border: none;
+  border-radius: 7px;
+  padding: 8px 22px;
+  font-size: 1em;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 0 12px #00eaff60;
+  letter-spacing: 1px;
+  transition: background 0.2s, box-shadow 0.2s;
+  margin-left: 10px; 
+}
+#loginAgainBtn:hover {
+  background: linear-gradient(90deg, #0078ff 0%, #00c6ff 100%);
+  box-shadow: 0 0 18px #00eaffcc;
+}
+
+/* =================== Media Query untuk Layar Kecil ================== */
+  /* model adjustable untuk potrait landscape mode di hp/tablet */ 
+  @media (max-width: 900px) {
+  .banner-container {
+    padding: 10px 2vw !important;
+    max-width: 96vw !important;
+    min-width: 0 !important;
+    width: 96vw !important;
+    border-radius: 16px !important;
+    box-sizing: border-box !important;
+    margin: 0 auto !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+  }
+  @media (max-width: 900px) {
+  .logo-img {
+    display: block !important;
+    margin: 0 auto 12px auto !important;
+    position: static !important;
+    width: 22vw !important;
+    min-width: 48px !important;
+    max-width: 80px !important;
+    top: auto !important;
+    right: auto !important;
+  }
+}
+   
+  #entranceGameBtn {
+    font-size: 0.95em !important;
+    padding: 10px 0 !important;
+    border-radius: 10px !important;
+    width: 90%;
+    max-width: 340px!important;
+    margin: 6px auto 0 auto !important;
+    box-sizing: border-box !important;
+    text-align: center !important;
+    display: block !important;
+  }
+  .banner-container h1 {
+    font-size: 1.2em !important;
+    margin-bottom: 0.18em !important;
+    margin-top: 0.12em !important;
+  }
+ 
+  /* Style Login Box untuk layar kecil */
+  /* Default untuk HP lain (Vivo, Xiaomi, dst) */
+  @media (max-width: 900px) {
+  #loginBox {
+    position: fixed !important;
+    top: 24px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: 340px !important;
+    max-width: 90vw !important;
+    min-width: 220px !important;
+    margin: 0 auto !important;
+    background: rgba(4, 55, 61, 0.96) !important;
+    border: 2px solid #00eaff !important;
+    box-shadow: none !important;
+    padding: 8px 4px !important;
+    /*display: block !important;*/
+    text-align: center !important;
+    z-index: 10000 !important;
+  }
+  #loginBox input[type="text"] {
+    width: 320px !important;
+    min-width: 120px !important;
+    max-width: 350px !important;
+  }
+  #loginBox button {
+    width: 90px !important;
+    min-width: 120px !important;
+    max-width: 150px !important;
+  }
+}
+
+  /* Khusus Samsung: loginBox tanpa kotak utama, posisi paling atas */
+  @media (max-width: 900px) {
+    body.samsung #loginBox {
+      position: fixed !important;
+      top: 24px !important; /* 1px*/
+      left: 50% !important;
+      transform: translateX(-50%) !important;
+      width: auto !important;
+      min-width: 0 !important;
+      max-width: 100vw !important;
+      margin: 0 auto !important;
+      background: rgba(4, 55, 61, 0.96) !important; /*non*/
+      border: 1.5px solid #00eaff !important; /*none*/
+      box-shadow: none !important;
+      padding: 8px 10px !important;/* 0 */
+      text-align: center !important;
+      z-index: 10000 !important;
+    }
+  body.samsung #loginBox input[type="text"] {
+    width: 120px !important;
+    min-width: 80px !important;
+    max-width: 180px !important;
+    font-size: 1em !important;
+    padding: 6px 8px !important;
+    transition: width 0.3s, font-size 0.3s, box-shadow 0.3s;
+  }
+  body.samsung #loginBox input[type="text"]:hover {
+    width: 220px !important;
+    font-size: 1.15em !important;
+    box-shadow: 0 0 12px #00eaff80 inset !important;
+    background: #23283a !important;
+  }
+  body.samsung #loginBox button {
+    width: 50px !important;
+    min-width: 50px !important;
+    max-width: 80px !important;
+    font-size: 1em !important;
+    padding: 7px 0 !important;
+    transition: width 0.3s, font-size 0.3s, box-shadow 0.3s;
+  }
+  body.samsung #loginBox button:active,
+  body.samsung #loginBox button:focus {
+    width: 120px !important;
+    font-size: 1.15em !important;
+    box-shadow: 0 0 12px #00eaff80 !important;
+    background: #0078ff !important;
+  }
+ }
+}
+  
+/* Style Verification Box untuk layar kecil */
+@media (max-width: 900px) {
+  #verificationBox {
+    position: fixed !important;
+    top: 60px !important;
+    left: 50% !important;
+    transform: translate(-50%, 0) !important;
+    min-width: 220px !important;
+    max-width: 95vw !important;
+    width: 340px !important;
+    padding: 12px 8px !important;
+    border-radius: 12px !important;
+    font-size: 1em !important;
+    z-index: 10000 !important;
+  }
+  #verificationBox input[type="text"], #verificationBox button {
+    width: 48% !important;
+    min-width: 100px !important;
+    max-width: 160px !important;
+    font-size: 1em !important;
+    /*margin-top: 8px !important;*/
+    margin: 4px 1% !important; 
+    box-sizing: border-box !important;
+  }
+  .login-row {
+    display: flex !important;       
+    flex-wrap: wrap !important;     
+    gap: 10px !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    width: 100% !important;           
+    box-sizing: border-box !important;
+  }
+}
+   .responsive-img {
+    max-width: 100vw !important;
+    height: auto !important;
+    display: block !important;
+  }
+
+  /* Logo di HP/tablet: tengah atas banner */
+@media (max-width: 900px) {
+  .logo-img {
+    position: static !important;
+    display: block !important;
+    margin: 3px auto 12px auto !important;
+    left: auto !important;
+    right: auto !important;
+    top: 10px !important;
+    width: 64px !important;
+    min-width: 48px !important;
+    max-width: 80px !important;
+  }
+  }
+ 
+</style>
+
+<script>
+//======================================================================================
+const email = window.SandboxRuntime?.mode === 'sandbox' ? null : localStorage.getItem("email");
+
+// Deklarasi variabel utama
+let userData = window.SandboxRuntime?.mode === 'sandbox'
+  ? {}
+  : JSON.parse(localStorage.getItem(`gameData-${email}`)) || {};
+
+
+// Pastikan gameProgress selalu ada
+if (!userData.gameProgress) {
+  userData.gameProgress = {
+    level01Score: 0,
+    // tambahkan field lain jika perlu
+  };
+}
+//======================================================================================
+
+// Fungsi cek status pembayaran dari backend (lengkap)
+window.checkPaymentStatusFromBackend = async function(email) {
+  if (window.SandboxRuntime?.mode === 'sandbox') {
+    throw new Error('Live payment checks are unavailable in Sandbox');
+  }
+  try {
+    console.log('🔍 Checking payment status for:', email);
+    //const encodedEmail = encodeURIComponent(email);
+    const res = await axios.post(
+      `${window.BACKEND_URL}/api/${encodeURIComponent(email)}/payment-status`,
+      { }, // Send email in POST body
+      {timeout: 200000}
+    );
+    const data = res.data;
+    console.log('💳 Payment status response:', data);
+
+    if (data && data.success) {
+      // Kembalikan seluruh data status pembayaran, bukan hanya boolean
+      return {
+        isPaid: data.isPaid === true,
+        supportAmount: data.supportAmount || 0,
+        paymentMethods: data.paymentMethods || [],
+        gameStats: data.gameStats || {},
+        user: data.user || null
+      };
+    } else {
+      console.log('⚠️ Payment check: no success flag in response');
+      // Jika respons tidak sesuai harapan
+      return {
+        isPaid: false,
+        supportAmount: 0,
+        paymentMethods: [],
+        gameStats: {},
+        user: null
+      };
+    }
+  } catch (err) {
+    console.error('Failed to check payment status:', err);
+    // Jika error, kembalikan default unpaid status
+    return {
+      isPaid: false,
+      supportAmount: 0,
+      paymentMethods: [],
+      gameStats: {},
+      user: null
+    };
+  }
+};
+
+//<!-- FIND function checkPaymentStatus around line 350 dan REPLACE dengan: -->
+window.checkPaymentStatus = async function(email) {
+  let result = { paid: false, method: null };
+
+  try {
+    console.log('💳 Checking payment status for:', email);
+    
+    const urlParams = new URLSearchParams(window.location.search);
+
+    //const paymentResult = await checkPaymentStatus(email); // (inputEmail) ganti ke Email
+      //  startPaymentMonitoring(email); // (inputEmail) ganti ke Email
+      
+    // Check Xsolla payment
+    if (urlParams.get('paid') === '1') {
+      console.log('✅ Payment detected from Xsolla URL parameter');
+      if (window.safeUpdatePaymentStatus) {
+        safeUpdatePaymentStatus(true, 'xsolla');
+      }
+      result = { paid: true, method: 'xsolla' };
+    } 
+    // Check PayPal payment
+    else if (urlParams.get('paypal_paid') === '1' || urlParams.get('paypal_success') === 'true') {
+      console.log('✅ Payment detected from PayPal URL parameter');
+      if (window.safeUpdatePaymentStatus) {
+        safeUpdatePaymentStatus(true, 'paypal');
+      }
+      result = { paid: true, method: 'paypal' };
+    }
+    // Check PayPal Token 
+    else if (urlParams.get('token') && urlParams.get('PayerID')) {
+      console.log('✅ PayPal token and PayerID detected');
+      if (window.safeUpdatePaymentStatus) {
+        safeUpdatePaymentStatus(true, 'paypal');
+      }
+      result = { paid: true, method: 'paypal' };
+    }
+  } catch (error) {
+    console.error('❌ Payment check failed:', error);
+    if (window.safeUpdatePaymentStatus) {
+      safeUpdatePaymentStatus(false);
+    }
+    result = { paid: false, method: 'error' };
+  }
+  
+  console.log('💳 Payment check result:', result);
+  return result;
+};
+// This function updates the game payment status and UI based on the payment state
+// ✅ ENHANCED GAME PAYMENT STATUS UPDATE WITH isPaid FLAG:
+window.updateGamePaymentStatus = function(isPaid, method = null, additionalData = {}) {
+  if (window.SandboxRuntime?.mode === 'sandbox') {
+    throw new Error('Live payment updates are unavailable in Sandbox');
+  }
+  const scene = window.getLevel01SceneSafe?.();
+  
+  // ✏️ [PERBAIKAN 1]: Tambahkan pengecekan `scene.sys.isActive()` agar dipastikan scene murni aktif dan tidak sedang hancur/di-stop.
+  if (!scene || !scene.sys || !scene.sys.settings || !scene.sys.settings.active || (typeof scene.sys.isActive === 'function' && !scene.sys.isActive())) { 
+      console.log('⛔ Level01Scene not ready/destroyed. Skip UI update.'); 
+       return;
+  }
+  const email = localStorage.getItem("email");
+  if (!email) {
+      console.error('❌ email not defined in updateGamePaymentStatus');
+      return;
+  }
+    
+  // ✅ EXPLICIT isPaid FLAG
+  const userData = JSON.parse(localStorage.getItem(`gameData-${email}`)) || {};
+  userData.isPaid = isPaid === true; // Pastikan boolean
+  userData.paymentMethod = method|| userData.paymentMethod;
+  userData.paymentVerified = isPaid === true;
+  userData.paymentDate = isPaid ? new Date().toISOString() : null;
+  if (additionalData.transactionId) userData.transactionId = additionalData.transactionId;
+  if (additionalData.amount != null) userData.paymentAmount = additionalData.amount;
+  localStorage.setItem(`gameData-${email}`, JSON.stringify(userData));
+
+    // Flag global
+  window.isPaid = isPaid === true;
+
+  // ⛔ Jangan ubah UI jika masih dalam proses pembayaran
+  const paying = localStorage.getItem('isPaying') === 'true';
+  if (paying) {
+    console.log('⏳ Payment pending: suppress UI unlock until verification completes');
+    return; // hanya persist, jangan unlock UI dulu
+  }
+
+  // ⛔ Hanya izinkan unlock jika verifikasi sesi ini sukses
+  if (isPaid === true && window.lossUser === false && window.sessionPaymentOK !== true) {
+    console.log('🛡️ Block unlock: sessionPaymentOK=false (not this session)');
+    return;
+  }
+
+    if (isPaid === true && method === 'xsolla') {
+      try {
+        const email = localStorage.getItem('email');
+        const pendingCandyPurchase = JSON.parse(localStorage.getItem(`pendingCandyPurchase_${email}`) || 'null');
+        if (pendingCandyPurchase) {
+          const rewardId = additionalData.transactionId || String(pendingCandyPurchase.startedAt || Date.now());
+          const rewardKey = `rewardedCandyPurchase_${email}_${rewardId}`;
+          if (!localStorage.getItem(rewardKey)) {
+            const rewardCandy = Math.max(1, Number(pendingCandyPurchase.rewardCandy) || Math.round(Number(additionalData.amount) || 0));
+            scene.addCandy?.(rewardCandy, 'buyCandy');
+            scene.saveScorePersistent?.().catch(() => {});
+            localStorage.setItem(rewardKey, 'true');
+            localStorage.removeItem(`pendingCandyPurchase_${email}`);
+          }
+        }
+      } catch (rewardError) {
+        console.warn('⚠️ Failed to apply candy reward from Xsolla purchase:', rewardError);
+      }
+    }
+
+  // Update UI berdasarkan status pembayaran
+  if (isPaid === true) {
+    scene.hideGameLockMessage?.();
+    scene.unblur10PuzzleButton?.(true);
+    scene.unlockGameAfterPurchase?.(true);
+    window.unlockPlayAndHideGameOver?.();
+  } else {
+    // ✅ Jangan kunci untuk newUser/winUser. Kunci hanya untuk lossUser + gameOver.
+    let snap = {};
+    try { snap = JSON.parse(localStorage.getItem(`gameData-${email}`) || '{}'); } catch {}
+
+    const shouldLock = (snap.isGameOver === true) && (snap.lossUser === true);
+
+    if (shouldLock) {
+    // Opsional: tetap kunci
+    scene.blur10PuzzleButton?.();
+    scene.lockAllGameplayButtons?.();
+    // pastikan donasi juga terkunci
+    //if (scene.donationBtn) { scene.donationBtn.disableInteractive(); scene.donationBtn.setAlpha(0.5); }
+    // ✏️ [PERBAIKAN 2]: Tambahkan pengecekan `scene.donationBtn.scene` sebelum memanggil disableInteractive()
+    // Ini mencegah error "reading sys" saat objek tombol donasi sudah terhapus dari memory.
+    if (scene.donationBtn && scene.donationBtn.scene) { 
+      scene.donationBtn.disableInteractive(); 
+      scene.donationBtn.setAlpha(0.5); 
+    }
+
+    window.lockPlayAndShowGameOver?.();
+  } else {
+      // newUser / winUser / tidak game over => pastikan terbuka
+      scene.hideGameLockMessage?.();
+      scene.unblur10PuzzleButton?.();
+      scene.unlockAllGameplayButtons?.();
+      // donation boleh tetap kamu atur sesuai desain; ini contoh dibuka:
+      //if (scene.donationBtn) { scene.donationBtn.setInteractive(); scene.donationBtn.setAlpha(1); }
+      // ✏️ [PERBAIKAN 3]: Tambahkan pengecekan `scene.donationBtn.scene` sebelum setInteractive()
+      if (scene.donationBtn && scene.donationBtn.scene) { 
+        scene.donationBtn.setInteractive(); 
+        scene.donationBtn.setAlpha(1); 
+      }
+    }
+  }
+
+  console.log('💳 Payment status updated:', {
+    isPaid: isPaid === true,
+    method,
+    transactionId: additionalData.transactionId,
+    amount: additionalData.amount
+  });
+};
+
+setInterval(() => {
+    const sceneManager = window.game?.scene;
+    const level02 = sceneManager?.getScene?.("Level02Scene");
+    const isLevel02Active = !!(level02 && level02.scene && level02.scene.isActive());
+
+    document.body.classList.toggle("level02-mode", isLevel02Active);
+  }, 300);
+  
+</script>
+
+<body>
+  <!-- MAINTENANCE OVERLAY dipakai jika ada perbaikan tampilan-->
+  <!-- <div id="maintenance-overlay" style="position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,0.95);z-index:100000;display:flex;justify-content:center;align-items:center;">
+  <div style="background:rgba(30,34,44,0.98);border-radius:18px;box-shadow:0 0 32px #00eaff80;padding:32px 18px;max-width:90vw;width:90vw;text-align:center;color:#fff;font-size:1.15em;">
+    <div style="font-size:1.25em;font-weight:bold;margin-bottom:12px;">⚠️ Attention!</div>
+    We are optimizing the display to ensure the best Black Horse Puzzle experience on all devices.<br>
+    Please check back later.<br>
+    Thank you for your understanding!<br>
+    <hr style="border:none;border-top:1px solid #00eaff;margin:16px 0;">
+    <div style="font-size:1.15em;font-weight:bold;margin-bottom:12px;">Perhatian!</div>
+    Kami sedang melakukan optimasi tampilan untuk memastikan pengalaman bermain Black Horse Puzzle lebih sempurna di semua perangkat.<br>
+    Silakan kembali lagi nanti.<br>
+    Terima kasih atas pengertiannya.
+  </div>
+  </div> -->
+<!-- MAINTENANCE OVERLAY dipakai jika ada perbaikan Gameplay-->
+<!-- <div id="maintenance-overlay" style="position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,0.95);z-index:100000;display:flex;justify-content:center;align-items:center;">
+ <div style="background:rgba(30,34,44,0.98);border-radius:18px;box-shadow:0 0 32px #00eaff80;padding:32px 18px;max-width:90vw;width:90vw;text-align:center;color:#fff;font-size:1.15em;">
+   <div style="font-size:1.25em;font-weight:bold;margin-bottom:12px;">⚠️ Attention!</div>
+    We apologize for the inconvenience. The Black Horse Puzzle gameplay is currently being optimized.<br>
+    Once the update is complete, we will share the information on the Black Horse Puzzle Game Futuristic board on Pinterest.<br>
+    Please try again later. Thank you for your understanding.<br>
+   <hr style="border:none;border-top:1px solid #00eaff;margin:16px 0;">
+   <div style="font-size:1.15em;font-weight:bold;margin-bottom:12px;">Perhatian!</div>  
+    Mohon maaf atas ketidaknyamanan Anda. Saat ini gameplay Black Horse Puzzle sedang dioptimalkan.<br>
+    Setelah pembaruan selesai, informasi akan kami sampaikan melalui Pinterest Black Horse Puzzle Game Futuristic.<br>
+    Silakan coba kembali di lain waktu. Terima kasih atas pengertiannya. 
+  </div>
+</div>--> 
+    <!-- Overlay Landing Warning (muncul sekali per sesi) -->
+  <div id="landingOverlay" style="position:absolute;z-index:99999;top:0;left:0;width:100vw;background:#034054;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow-y:auto;min-height:100vh;">
+  <!-- <div style="position:relative;display:flex;flex-direction:row;align-items:flex-start;justify-content:center;width:100vw;max-width:100vw;margin-top:48px;margin-bottom:0;gap:3vw;min-height:600px;">-->
+   <div style="width:100%;display:flex;flex-direction:column;align-items:center;">
+   </div>      
+        <!-- Kiri: Herd (lebih besar, lebih naik) -->
+  <img src="BlackHorseHerd.webp" alt="Black Horse & Herd" class="responsive-img herd-img" loading="lazy">  
+   
+    <!-- Logo di atas banner --> 
+    <img src="LogoBlackHorse.webp" alt="Black Horse Logo" class="responsive-img logo-img" loading="lazy">
+    
+  <!-- Tengah: Banner (lebih lebar dan panjang, font lebih besar) -->
+        <div class="banner-container">
+          <h1 style="font-size:2.8em;margin-bottom:0.35em;margin-top:0.2em;color:#00eaff;letter-spacing:1px;text-align:center;font-weight:700;">Black Horse Puzzle DevTest</h1>
+          <!-- <img src="Black Horse-Please Wait.webp" alt="Black Horse Standing" class="responsive-img banner-img" loading="lazy"> -->
+          <!-- <img src="LogoBlackHorse.webp" alt="Black Horse Standing" class="responsive-img banner-img" loading="lazy"> --> 
+          <!-- <button id="entranceGameBtn" style="margin:20px auto 24px auto;display:block;background:linear-gradient(90deg,#00eaff 0%,#0078ff 100%);color:#fff;border:none;border-radius:12px;padding:18px 64px;font-size:1.45em;font-weight:700;cursor:pointer;box-shadow:0 0 24px #00eaffcc,0 0 48px #0078ff44 inset;letter-spacing:1.3px;transition:background 0.2s,box-shadow 0.2s;animation:entrance-glow 1.6s infinite alternate;">Enter Black Horse Puzzle</button> -->
+          <button id="entranceGameBtn" class="animated-entrance-btn">
+          <span class="enter-word">Enter</span>
+          <span class="black-word">Black</span>
+          <span class="horse-word">Horse</span>
+          <span class="puzzle-word">Puzzle</span>
+          </button>
+          <div style="width:100%;max-width:340px;margin:8px auto 0 auto;">
+        <hr style="border:none;border-top:2.5px solid #0891b2;box-shadow:0 0 12px #00eaff80; margin:0 0 8px 0;">
+        <span style="display:block;font-size:1em;color:#b0e0ff;font-weight:500;text-align:center;letter-spacing:0.5px;">
+        
+        </span>
+        </div>
+          <style>
+            @keyframes entrance-glow {
+              0% { box-shadow:0 0 24px #00eaffcc,0 0 48px #0078ff44 inset; }
+              100% { box-shadow:0 0 48px #00eaff,0 0 64px #0078ff99 inset; }
+            }
+            #entranceGameBtn:hover {
+              background:linear-gradient(90deg,#0078ff 0%,#00eaff 100%);
+              box-shadow:0 0 48px #00eaff,0 0 64px #0078ff99 inset;
+            }
+          </style>
+          <div style="color:#fff;font-weight:bold;margin:10px 0 20px;font-size:1.25em;text-align:center;">
+            Sandbox testing only. No real-money payments.
+          </div>
+          <div style="margin-top:30px;font-size:1.15em;color:#b0e0ff;text-align:center;">© 2026 Black Horse - Futuristic Puzzle Adventure by ASM. All rights reserved.</div>
+        </div>
+
+        <!-- <button id="testEnterBtn" style="margin:20px auto 24px auto;display:block;background:#ff9800;color:#fff;border:none;border-radius:12px;padding:12px 32px;font-size:1.2em;font-weight:700;cursor:pointer;box-shadow:0 0 12px #ff980080;">Test Enter Button</button> -->
+          
+        <!-- Text moved above Entrance button -->   
+       
+        <!-- Kanan: Logo Black Horse (kanan atas, sejajar batas atas banner) -->
+  <!-- <img src="LogoBlackHorse.webp" alt="Black Horse Logo" class="responsive-img logo-img" loading="lazy">-->
+  <!-- <img src="" alt="Black Horse Logo" class="responsive-img logo-img" loading="lazy">-->    
+      </div>
+    </div>
+    
+  <script>
+// Sembunyikan loginBox saat landing overlay tampil (hanya desktop)
+if (window.innerWidth > 1024) {
+  const landingOverlay = document.getElementById('landingOverlay');
+  const loginBox = document.getElementById('loginBox');
+  if (landingOverlay && loginBox && landingOverlay.style.display !== 'none') {
+    loginBox.style.display = "none";
+    loginBox.style.setProperty("display", "none", "important");
+  }
+}
+
+const entranceGameBtn = document.getElementById('entranceGameBtn');
+  if (entranceGameBtn) {
+    const handleEntranceClick = function(event) {
+    //entranceGameBtn.onclick = function() {
+      event?.preventDefault?.();
+      console.log('✅ Tombol entrance diklik');
+      document.getElementById('landingOverlay').style.display = 'none';
+
+      const isLoggedIn = window.SandboxRuntime?.mode === 'sandbox'
+        ? !!window.SandboxRuntime.client
+        : localStorage.getItem("user_logged_in") === "true";
+      window.setLoginBoxVisibility?.(!isLoggedIn);
+
+      //document.getElementById('loginBox').style.display = 'block';
+      window.sessionStorage.setItem('bhpWarningShown', '1');
+      const loader = document.getElementById('loader');
+      if (loader) loader.style.display = 'none';
+    };
+
+    entranceGameBtn.onclick = handleEntranceClick;
+    entranceGameBtn.addEventListener('touchend', handleEntranceClick, { passive: false });
+  } else {
+    console.error('❌ Tombol entrance tidak ditemukan!');
+  }
+</script> 
+
+    <style>
+      html, body {
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        overflow-y: auto !important;
+      }
+      #landingOverlay {
+        overflow-y: auto !important;
+        min-height: 100vh;
+        box-sizing: border-box;
+        padding-bottom: 32px;
+      }
+      .responsive-img {
+        max-width: 100%;
+        height: auto;
+        display: block;
+      }
+      .herd-img {
+        position: absolute;
+        left: 0;
+        top: 50px;
+        width: 18vw;
+        min-width: 120px;
+        max-width: 320px;
+        margin-left: 2vw;
+        border-radius: 16px;
+        box-shadow: 0 0 32px #00eaff99;
+        background: #fff;
+        object-fit: contain;
+        z-index: 2;
+        pointer-events: none;
+      }
+      .banner-container {
+        top: 50px;
+        margin: 0 auto;
+        position: relative;
+        background: #035154;
+        border-radius: 32px;
+        padding: 38px 3vw 38px 3vw;
+        box-shadow: 0 12px 48px #0008;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-width: 280px;
+        max-width: 820px;
+        width: 54vw;
+        z-index: 1;
+        box-sizing: border-box;
+      }
+      
+      .banner-img {
+        width: 18vw;
+        min-width: 70px;
+        max-width: 120px;
+        margin: 0 auto 18px auto;
+        display: block;
+        filter: drop-shadow(0 0 24px #00eaff80);
+      }
+    
+      .logo-img {
+        position: absolute;
+        right: 0;
+        top: 50px;
+        width: 15vw;
+        min-width: 60px;
+        max-width: 150px;
+        margin-right: 2vw;
+        border-radius: 20px;
+        box-shadow: 0 0 32px #00eaffcc;
+        background: #fff;
+        border: 3px solid #00eaff;
+        object-fit: contain;
+        z-index: 3;
+        pointer-events: none;
+      }
+
+/* tambahan animasi Enter Black Horse Puzzle */
+  .animated-entrance-btn {
+  margin: 20px auto 24px auto;
+  display: block;
+  background: linear-gradient(90deg,#00eaff 0%,#0078ff 100%);
+  color: #fff;
+  border: none;
+  border-radius: 12px;
+  padding: 18px 24px;
+  font-size: 1.45em;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 0 24px #00eaffcc,0 0 48px #0078ff44 inset;
+  letter-spacing: 1.3px;
+  transition: background 0.2s,box-shadow 0.2s;
+  animation: entrance-glow 1.6s infinite alternate;
+}
+
+.enter-word {
+  color: #39ff14; /* Hijau terang */
+  animation: moveX 1.2s infinite alternate;
+  animation-delay: 0s;
+  margin-right: 8px;
+}
+.black-word {
+  color: #ffe600; /* Kuning terang */
+  animation: moveX 1.2s infinite alternate;
+  animation-delay: 0.3s;
+  margin-right: 8px;
+}
+.horse-word {
+  color: #ff1744; /* Merah terang */
+  animation: moveX 1.2s infinite alternate;
+  animation-delay: 0.6s;
+  margin-right: 8px;
+}
+.puzzle-word {
+  color: #00eaff; /* Biru terang */
+  animation: moveX 1.2s infinite alternate;
+  animation-delay: 0.9s;
+}
+
+@keyframes moveX {
+  0% { transform: translateX(0); }
+  50% { transform: translateX(18px); }
+  100% { transform: translateX(0); }
+}
+/* batas tambahan animasi Enter Black Horse Puzzle */
+
+        /* Responsive: mobile */
+       @media (max-width: 900px) {
+       .banner-img {
+         width: 38vw;
+         min-width: 60px;
+         max-width: 110px;
+       }
+      }
+
+      @media (max-width: 900px) {
+        .logo-img {
+        position: static !important;
+        display: block !important;
+        margin: 0 auto 12px auto !important;
+        left: auto !important;
+        right: auto !important;
+        top: 10px !important;
+        width: 64px !important;
+        min-width: 48px !important;
+        max-width: 80px !important;
+        }
+      }
+
+      @media (max-width: 900px) {
+        .herd-img { width: 32vw; min-width: 60px;  
+         /* Tambahkan pengaturan posisi dan ukuran di bawah */
+         top: 5px !important;      /* Lebih naik dari top: 50px */
+         left: 2vw !important;      /* Tetap di kiri */
+         max-width: 80px !important; /* Maksimal lebih kecil */
+         border-radius: 12px !important;
+        }
+        .banner-img { width: 60vw; min-width: 60px; }
+        .logo-img { width: 32vw; min-width: 60px; }
+        .banner-container { padding: 18px 2vw; max-width: 98vw; }
+        }
+
+      #loginBox.hidden {
+        display: none !important;
+       }  
+  </style>
+   
+  <!-- Logo section image removed as requested -->
+    <!-- Game Container -->
+  <div id="game-container"></div>
+
+   <!-- 🐎 Loading Screen -->
+  <div id="loader" style="
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    background: #034054 !important;
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    z-index: 999999 !important;
+  ">
+    <h1 style="
+      color: #ffffff !important;
+      font-family: 'Segoe UI', Arial, sans-serif !important;
+      font-size: 1.8em !important;
+      font-weight: 600 !important;
+      letter-spacing: 2px !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      text-align: center !important;
+    ">Please Wait...</h1>
+  </div>
+
+  <!-- ✅ SINGLE LOGOUT BUTTON - PROPER PLACEMENT -->
+      <button id="logoutBtn" style="display:none; position: fixed; top: 18px; right: 32px; z-index: 99999;background: #053339; color: #fff; border: 1px solid #00eaff; border-radius: 7px; padding: 7px 16px; font-size: 0.95em; cursor: pointer; box-shadow: 0 0 8px #00eaff60; pointer-events: auto;">
+      Logout
+    </button>
+  
+    <!-- 🐎 Login Box -->
+     <!-- Login Box: hanya email dan tombol login -->
+<div id="loginBox" style="display:none;">
+  <div class="login-row">
+    <input type="text" id="emailInput" placeholder="Email" autocomplete="off" />
+    <button id="loginBtn">Login</button>
+  </div>
+</div> 
+
+<!-- Verification Box: kode verifikasi, tombol verify, dan resend -->
+<div id="verificationBox" style="display:none;">
+  <div class="login-row">
+    <input type="text" id="verificationCodeInput" placeholder="Verification Code" autocomplete="off" />
+    <button id="verifyBtn" style="width: 110px;">Verify</button>
+  </div>
+  <div class="login-row" style="gap: 16px;">
+    <button id="resendVerificationBtn" style="width: 140px; margin-left: 10px;">Resend Code</button>
+    <button id="loginAgainBtn" style="width: 110px; margin-left: 80px;">Login</button>
+  </div>
+</div>
+
+
+
+<!--
+<button id="logoutBtn" style="display:none;">Logout</button>-->
+    <!-- === End form login === style="margin-left:10px;" dikeluarkan dari Resend Code === -->
+
+     <!-- Load main.js -->
+    <!-- <script src="./configURL.js"></script> pindah keatas-->
+    <script src="./Helper/hashHelper.js"></script> 
+    <script>
+    const loadScriptWithFallback = (sources) => new Promise((resolve, reject) => {
+      let index = 0;
+
+      const tryNext = () => {
+        if (index >= sources.length) {
+          reject(new Error(`Failed to load script from: ${sources.join(', ')}`));
+          return;
+        }
+
+        const source = sources[index++];
+        const script = document.createElement('script');
+        script.src = source;
+        script.async = false;
+
+        script.onload = () => resolve(source);
+        script.onerror = () => {
+          script.remove();
+          tryNext();
+        };
+
+        document.head.appendChild(script);
+      };
+
+      tryNext();
+    });
+
+    const sceneScriptSources = [
+      ['./Scenes/GameLoad.js'],
+      ['./Scenes/CinematicScene.js'],
+      /*['./Scenes/Level02Scene.js'],
+      ['./Scenes/SplashScene.js'],*/
+      [`${window.BACKEND_URL}/Scenes/Level01Scene.js`],
+      [`${window.BACKEND_URL}/Scenes/Level02Scene.js`],
+      [`${window.BACKEND_URL}/Scenes/SplashScene.js`]
+    ];
+
+    (async () => {
+      try {
+        if (window.SandboxBootstrapError) throw new Error(window.SandboxBootstrapError);
+        if (window.SandboxRuntime?.mode === 'sandbox') {
+          await loadScriptWithFallback([`${window.BACKEND_URL}/sandbox-client/sandboxProgressClient.js`]);
+          await loadScriptWithFallback([`${window.BACKEND_URL}/sandbox-client/sandboxScorePresentation.js`]);
+        }
+        for (const sources of sceneScriptSources) {
+          await loadScriptWithFallback(sources);
+        }
+        await loadScriptWithFallback(['./main.js']);
+      } catch (error) {
+        console.error('❌ Scene script loader failed:', error);
+        if (window.SandboxRuntime?.mode === 'sandbox') {
+          const loader = document.getElementById('loader');
+          if (loader) loader.textContent = 'Sandbox test could not start. Please check the Development configuration.';
+        }
+      }
+    })();
+    </script>
+    
+  
+   <script>
+      // Agar mouse wheel di atas canvas tetap scroll halaman, walau canvas diganti/direfresh Phaser
+     //Fix Canvas function addScrollToCanvas() {
+     window.addScrollToCanvas = function() {
+       const canvas = document.querySelector('canvas');
+       if (canvas && !canvas._scrollListenerAdded) {
+         canvas.addEventListener('wheel', function(e) {
+          window.scrollBy(0, e.deltaY);
+       });
+        canvas._scrollListenerAdded = true;
+        console.log('✅ Canvas scroll fixed - no more anvas!');
+     }
+    } 
+
+// ✅ SAFE EMERGENCY SAVE ON BEFOREUNLOAD (DI LUAR CLASS)
+window.addEventListener('beforeunload', () => {
+  if (window.SandboxRuntime?.mode === 'sandbox') return;
+  const email = localStorage.getItem("email");
+  if (!email) return;
+  
+  const userData = JSON.parse(localStorage.getItem(`gameData-${email}`)) || {};
+  const gameProgress = userData.gameProgress || {};
+  
+  if (!gameProgress.level01Score && !gameProgress.totalPlays) {
+    console.log('⚠️ No meaningful data to save on beforeunload');
+    return;
+  }
+  
+  const progress = {
+    level01Score: gameProgress.level01Score || 0,
+    starAlpha: gameProgress.starAlpha || 0,
+    totalPlays: gameProgress.totalPlays || 0,
+    level01HighScore: gameProgress.level01HighScore || 0,
+    level01Completed: gameProgress.level01Completed || false,
+    bestTime: gameProgress.bestTime || 0,
+    averageTime: gameProgress.averageTime || 0,
+    completionRate: gameProgress.completionRate || 0,
+    perfectGames: gameProgress.perfectGames || false,
+    totalAttempts: gameProgress.totalAttempts || 0,
+    completionTime: gameProgress.completionTime || 0,
+    isPerfectGame: gameProgress.isPerfectGame || false,
+    saveSource: 'beforeunload'
+ };
+  
+  const url = `${window.BACKEND_URL}/api/users/${encodeURIComponent(email)}/update-progress`;
+  navigator.sendBeacon(url, JSON.stringify(progress));
+  
+  console.log('💾 Safe emergency save:', progress.level01Score);
+});
+
+// Tambahkan di index.html, sebelum dipakai
+window.syncProgressFromBackend = async function(email) {
+ if (window.SandboxRuntime?.mode === 'sandbox') {
+    throw new Error('Legacy progress synchronization is unavailable in Sandbox');
+ }
+ try {
+    console.log('🔄 Syncing progress from backend for:', email);
+    const localData = JSON.parse(localStorage.getItem(`gameData-${email}`) || '{}') || {};
+    const localProgress = localData.gameProgress || {};
+    console.log('📱 Local data:', localProgress);
+    const response = await axios.post(
+      `${(window.BACKEND_URL || '').trim().replace(/\/+$/,'')}/api/users/${encodeURIComponent(email)}/progress`,
+      {
+        email,
+        level: 'Level01Scene',
+        localProgress: localProgress
+      },
+      { timeout: 200000 }
+    );
+  
+     // ✅ STEP 3: Ambil data dari backend (PRIORITAS UTAMA)
+    const backendData = response.data;
+    const progress = backendData.progress || {};
+
+    const parseSavedTime = (value) => {
+      const timestamp = Date.parse(value || 0);
+      return Number.isFinite(timestamp) ? timestamp : 0;
+    };
+    const readNumber = (source, key) => {
+      const value = Number(source?.[key]);
+      return Number.isFinite(value) ? value : null;
+    };
+    const readBoolean = (source, key) => {
+      return typeof source?.[key] === 'boolean' ? source[key] : null;
+    };
+    const readObject = (source, key) => {
+      return source?.[key] && typeof source[key] === 'object' ? source[key] : null;
+    };
+
+    const backendSavedAt = parseSavedTime(progress.lastSaved);
+    const localSavedAt = parseSavedTime(localProgress.lastSaved);
+    const latestProgress = localSavedAt > backendSavedAt ? localProgress : progress;
+    const fallbackProgress = localSavedAt > backendSavedAt ? progress : localProgress;
+    
+
+    const pickLatestNumber = (key, fallbackValue = 0) => {
+      const latestValue = readNumber(latestProgress, key);
+      if (latestValue !== null) return latestValue;
+      const fallbackCandidate = readNumber(fallbackProgress, key);
+      if (fallbackCandidate !== null) return fallbackCandidate;
+      const ownValue = Number(fallbackValue);
+      return Number.isFinite(ownValue) ? ownValue : 0;
+    };
+
+    const pickLatestBoolean = (key, fallbackValue = false) => {
+      const latestValue = readBoolean(latestProgress, key);
+      if (latestValue !== null) return latestValue;
+      const fallbackCandidate = readBoolean(fallbackProgress, key);
+      if (fallbackCandidate !== null) return fallbackCandidate;
+      return fallbackValue === true;
+    };
+
+    const pickLatestString = (key, fallbackValue = '') => {
+      const latestValue = typeof latestProgress?.[key] === 'string' ? latestProgress[key] : null;
+      if (latestValue !== null) return latestValue;
+      const fallbackCandidate = typeof fallbackProgress?.[key] === 'string' ? fallbackProgress[key] : null;
+      if (fallbackCandidate !== null) return fallbackCandidate;
+      return String(fallbackValue || '');
+    };
+
+    const pickLatestObject = (key, fallbackValue = null) => {
+      const latestValue = readObject(latestProgress, key);
+      if (latestValue) return latestValue;
+      const fallbackCandidate = readObject(fallbackProgress, key);
+      if (fallbackCandidate) return fallbackCandidate;
+      return fallbackValue;
+    };
+    
+    const totalPlays = Math.max(0, pickLatestNumber('totalPlays', 0));
+    const round = Math.max(1, pickLatestNumber('round', 1));
+    const isGameOver = progress.isGameOver === true || localProgress.isGameOver === true ||localStorage.getItem(`gameOver_${email}`) === 'true';
+
+    console.log('🌐 Backend data:', progress);
+    // ✅ STEP 1: BACA STATUS GAMEOVER DARI BACKEND & LOCALSTORAGE
+    const isGameOverSaved = 
+      backendData?.isGameOver === true || 
+      progress.isGameOver === true || 
+      localProgress.isGameOver === true || 
+      localStorage.getItem(`gameOver_${email}`) === 'true';
+
+    // ✅ STEP 2: UPDATE localStorage dengan direct variables
+    const mergedSeriesScores = pickLatestObject('seriesScores', localProgress.seriesScores || progress.seriesScores) || { 1: 0, 2: 0 };
+    const mergedLevel01Score =
+      (Number(mergedSeriesScores?.[1]) || 0) +
+      (Number(mergedSeriesScores?.[2]) || 0) ||
+      pickLatestNumber('level01Score', 0);
+    const level01Score = mergedLevel01Score;  
+
+      // ✅ STEP 3: BACA DATA PENTING DARI BACKEND & LOCALSTORAGE
+    const userStatus = {
+      newUser: totalPlays === 0 && !isGameOverSaved && round === 1 && level01Score === 0,
+      winUser: level01Score > 0,
+      lossUser: isGameOverSaved || (round >= 3 && level01Score === 0) || (totalPlays >= 3 && level01Score === 0)
+    };
+    // 3. Ekstrak variabel agar bisa dipakai di baris-baris bawahnya
+    const newUser = userStatus.newUser;
+    const winUser = userStatus.winUser;
+    const lossUser = userStatus.lossUser;
+
+    console.log(`👤 Backend user classification: newUser=${userStatus.newUser}, winUser=${userStatus.winUser}, lossUser=${userStatus.lossUser}`);
+    
+    // 💡 [TAMBAHAN BARU]: Jika sync mendeteksi LossUser, matikan akses sessionPaymentOK
+    if (lossUser) {
+      window.sessionPaymentOK = false;
+      console.log('⛔ [Sync] LossUser detected! Resetting window.sessionPaymentOK to false');
+    }
+
+    // ✅ STEP 4: HITUNG VARIABEL SISA
+    const level01HighScore = Math.max(
+      pickLatestNumber('level01HighScore', 0),
+      mergedLevel01Score
+    );
+    
+    const claimedCandyCapacity = pickLatestNumber('claimedCandyCapacity', 0);
+    const scoreCandy = pickLatestNumber('scoreCandy', 0);
+    const buyCandy = pickLatestNumber('buyCandy', 0);
+    const candyCount = pickLatestNumber('candyCount', scoreCandy + buyCandy);
+    const lastSaved = latestProgress.lastSaved || fallbackProgress.lastSaved || null;
+    const series2Blocked = pickLatestBoolean('series2Blocked', false);
+    const series2BlockCount = pickLatestNumber('series2BlockCount', 0);
+    const series2BlockedNeedCandy = pickLatestNumber('series2BlockedNeedCandy', 0);
+    const series2bhimbieUnlocked = pickLatestBoolean('series2bhimbieUnlocked', false);
+    const series2PenaltyVisualKey = pickLatestString('series2PenaltyVisualKey', '');
+    const series2PenaltyRecoveryVisualKey = pickLatestString('series2PenaltyRecoveryVisualKey', '');
+    const series2CompanionMode = pickLatestString('series2CompanionMode', 'hidden');
+    const bhMiniS2State = pickLatestString('bhMiniS2State', 'hidden');
+    const level01Completed = pickLatestBoolean('level01Completed', false);
+    const bestTime = pickLatestNumber('bestTime', 0);
+    const averageTime = pickLatestNumber('averageTime', 0);
+    const completionRate = pickLatestNumber('completionRate', 0);
+    const perfectGames = pickLatestBoolean('perfectGames', false);
+    const totalAttempts = pickLatestNumber('totalAttempts', 0);
+    const starBronzeAlpha = pickLatestNumber('starBronzeAlpha', 0);
+    const starAwarded = pickLatestBoolean('starAwarded', false);
+    const starBronzeBlackHorseAlpha = pickLatestNumber('starBronzeBlackHorseAlpha', 0);
+    const gameOvers = backendData.gameOvers || 0;
+    const lastPlayedDate = backendData.lastPlayedDate || null;
+    
+    const updatedUserData = { 
+    gameProgress: {
+      level01Score,        
+      level01HighScore,
+      isGameOver: isGameOver,
+      gameOvers,
+      totalPlays,
+      round,
+      claimedCandyCapacity,
+      scoreCandy,
+      buyCandy,
+      candyCount,
+      lastSaved,
+      series2Blocked,
+      series2BlockCount,
+      series2BlockedNeedCandy,
+      series2bhimbieUnlocked,
+      level01Completed,
+      bestTime,
+      averageTime,
+      completionRate,
+      perfectGames,
+      totalAttempts,
+      starBronzeAlpha,
+      starAwarded,
+      starBronzeBlackHorseAlpha,
+      seriesScores: mergedSeriesScores,
+      seriesScorePeaks: pickLatestObject('seriesScorePeaks', localProgress.seriesScorePeaks || progress.seriesScorePeaks) || { 1: 0, 2: 0 },
+      seriesScoreIncreased: pickLatestObject('seriesScoreIncreased', localProgress.seriesScoreIncreased || progress.seriesScoreIncreased) || { 1: 0, 2: 0 },
+      seriesTotalReduced: pickLatestObject('seriesTotalReduced', localProgress.seriesTotalReduced || progress.seriesTotalReduced) || { 1: 0, 2: 0 },
+      seriesCandyBuy: pickLatestObject('seriesCandyBuy', localProgress.seriesCandyBuy || progress.seriesCandyBuy) || { 1: 0, 2: 0 },
+      seriesCandyBuyUsed: pickLatestObject('seriesCandyBuyUsed', localProgress.seriesCandyBuyUsed || progress.seriesCandyBuyUsed) || { 1: 0, 2: 0 },
+      seriesCandyIncreased: pickLatestObject('seriesCandyIncreased', localProgress.seriesCandyIncreased || progress.seriesCandyIncreased) || { 1: 0, 2: 0 },
+      seriesCandyReduced: pickLatestObject('seriesCandyReduced', localProgress.seriesCandyReduced || progress.seriesCandyReduced) || { 1: 0, 2: 0 },
+      seriesCandyBalance: pickLatestObject('seriesCandyBalance', localProgress.seriesCandyBalance || progress.seriesCandyBalance) || { 1: 0, 2: 0 },
+      seriesCandyScoreEligible: pickLatestObject('seriesCandyScoreEligible', localProgress.seriesCandyScoreEligible || progress.seriesCandyScoreEligible) || { 1: 0, 2: 0 },
+      seriesClaimedCandyCapacity: pickLatestObject('seriesClaimedCandyCapacity', localProgress.seriesClaimedCandyCapacity || progress.seriesClaimedCandyCapacity) || { 1: 0, 2: 0 },
+      series2ScorePeak: pickLatestNumber('series2ScorePeak', latestProgress.series2ScorePeak ?? fallbackProgress.series2ScorePeak ?? 0),
+      series2PenaltyFloor: pickLatestNumber('series2PenaltyFloor', latestProgress.series2PenaltyFloor ?? fallbackProgress.series2PenaltyFloor ?? 0),
+      series2PenaltyLastScore: pickLatestNumber('series2PenaltyLastScore', latestProgress.series2PenaltyLastScore ?? fallbackProgress.series2PenaltyLastScore ?? 0),
+      series2PenaltyConsecutiveDrop: pickLatestNumber('series2PenaltyConsecutiveDrop', latestProgress.series2PenaltyConsecutiveDrop ?? fallbackProgress.series2PenaltyConsecutiveDrop ?? 0),
+      series2PenaltyTotalAccumulatedDrop: pickLatestNumber('series2PenaltyTotalAccumulatedDrop', latestProgress.series2PenaltyTotalAccumulatedDrop ?? fallbackProgress.series2PenaltyTotalAccumulatedDrop ?? 0),
+      series2PenaltyStage: latestProgress.series2PenaltyStage ?? fallbackProgress.series2PenaltyStage ?? 'normal',
+      series2PenaltyRecoveryStage: latestProgress.series2PenaltyRecoveryStage ?? fallbackProgress.series2PenaltyRecoveryStage ?? 'none',
+      series2PenaltyVisualKey,
+      series2PenaltyRecoveryVisualKey,
+      series2CompanionMode,
+      bhMiniS2State,
+      seriesCandyRoundIncreased: pickLatestObject('seriesCandyRoundIncreased', localProgress.seriesCandyRoundIncreased || progress.seriesCandyRoundIncreased) || {
+        1: { 1: 0, 2: 0, 3: 0 },
+        2: { 1: 0, 2: 0, 3: 0 }
+      },
+      seriesCandyRoundReduced: pickLatestObject('seriesCandyRoundReduced', localProgress.seriesCandyRoundReduced || progress.seriesCandyRoundReduced) || {
+        1: { 1: 0, 2: 0, 3: 0 },
+        2: { 1: 0, 2: 0, 3: 0 }
+      }
+    },
+      newUser,
+      winUser,
+      lossUser,
+      lastSyncTime: new Date().toISOString(),
+      syncedFromBackend: true
+    };
+    // Update gameData - Simpan data pengguna yang diperbarui ke localStorage
+    localStorage.setItem(`gameData-${email}`, JSON.stringify(updatedUserData));
+    // Update score
+    localStorage.setItem(`score_${email}`, (level01Score || 0).toString());
+   
+    // Update game history
+    localStorage.setItem(`gameHistory_${email}`, JSON.stringify({
+      hasPlayedBefore: (totalPlays || 0) > 0,
+      round: round,
+      starBronzeAlpha: starBronzeAlpha,
+      starAwarded: starAwarded,
+      starBronzeBlackHorseAlpha: starBronzeBlackHorseAlpha,
+      bestTime: bestTime,
+      levelCompleted: level01Completed,
+      totalGamesPlayed: totalPlays || 0,
+      highestScore: level01HighScore || 0,
+      gameOvers: gameOvers || 0,
+      gameOver: isGameOver,
+      lastPlayedDate: lastPlayedDate,
+      favoriteGiven: false,
+      winUser,
+      lossUser
+    }));
+
+    // ✅ STEP 5: UPDATE global variables
+    window.level01Score = level01Score || 0;
+    window.playerScore = level01Score || 0;
+    window.starBronzeBlackHorseAlpha = starBronzeBlackHorseAlpha || 0;
+    window.starBronzeAlpha = starBronzeAlpha || 0;
+    window.starAwarded = starAwarded || false;
+    window.round = round || 1;
+    window.totalPlays = totalPlays || 0;
+    window.level01Completed = level01Completed || false;
+
+    // ✅ STEP 6: UPDATE UI jika scene sudah aktif
+    if (window.Phaser && window.game && window.game.scene) {
+      const level01 = window.getLevel01SceneSafe?.(true);
+      if (level01) {
+        // Update score di scene
+        if (level01.level01Score !== undefined) {
+          level01.level01Score = level01Score || 0;
+        }
+        // Update scoreText
+        if (level01.scoreText && typeof level01.scoreText.setText === 'function') {
+          level01.scoreText.setText((level01Score || 0).toString().padStart(6, '0'));
+        }
+        console.log('🎮 Scene updated with backend data');
+      }
+    }
+    console.log('✅ Synced progress from backend - Final data:', updatedUserData);
+
+    return {
+      progress,
+      newUser,
+      winUser,
+      lossUser,
+      success: true
+    };
+    
+  } catch (err) {
+    console.error('❌ Failed to sync progress from backend:', err);
+    
+    // ✅ FALLBACK: Jika backend gagal, gunakan data lokal
+    const localData = JSON.parse(localStorage.getItem(`gameData-${email}`)) || {};
+    const localProgress = localData.gameProgress || {};
+    
+    console.log('🔄 Using local fallback data:', localProgress);
+    
+    return {
+      progress: localProgress,
+      newUser: localData.newUser || false,
+      winUser: localData.winUser || false,  
+      lossUser: localData.lossUser || false,
+      success: false,
+      error: err.message
+    };
+  }  
+  }
+//=================================== BATAS SENDBEACON ====================================
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    const email = localStorage.getItem('email');
+    const level01Score = localStorage.getItem(`score_${email}`) || 0;
+    // Jika ada timeElapsed yang valid, ambil dari scene, jika tidak, pakai 0
+    let time = 0;
+    if (window.game && window.game.scene && window.game.scene.getScene) {
+      //const level01 = window.game.scene.getScene(`${window.BACKEND_URL}/Scenes/Level01Scene.js`);
+      const level01 = window.game.scene.getScene("Level01Scene");
+      if (level01 && typeof level01.timeElapsed !== 'undefined') {
+        time = level01.timeElapsed;
+      }
+    }
+
+    console.log('📤 Visibility hidden - backup level01Score:', level01Score, time);
+
+    if (email) {
+      const data = JSON.stringify({
+        email,
+        level01Completed: false,
+        level01Score: level01Score,
+        completionTime: time,
+        isPerfectGame: false
+      });
+    }
+  }
+});
+//================================= BATAS VISIBILITY CHANGE =================================
+// Definisikan di luar create()
+window.initUserData = async function(email, userData = null) {
+try {
+    console.log(`🔄 Initializing user data for: ${email}`);
+    
+    // ✅ 1. SELALU AMBIL DATA TERBARU DARI BACKEND DULU
+    const progressRes = await window.getUserProgress(email);
+    
+    if (progressRes && progressRes.success && progressRes.progress) {
+      // ✅ 2. UPDATE SEMUA INSTANCE PROPERTIES DARI BACKEND
+      const progress = progressRes.progress;
+      
+      // ✅ PRIORITASKAN SCORE DARI BACKEND
+      if (typeof progress.level01Score === 'number' && progress.level01Score > 0) {
+        this.level01Score = progress.level01Score;
+      } else {
+        // Fallback ke localStorage jika backend score 0 tapi local ada score
+        const userDataLocal = JSON.parse(localStorage.getItem(`gameData-${email}`)) || {};
+        if (
+          userDataLocal.gameProgress &&
+          userDataLocal.gameProgress.level01Score > 0 &&
+          !userDataLocal.lossUser // pastikan bukan lossUser/game over
+        ) {
+          this.level01Score = userDataLocal.gameProgress.level01Score;
+        }
+      } 
+
+      // Update score dan progress dari backend
+      this.level01Score = progress.level01Score || 0;
+      this.starAlpha = progress.starAlpha || 0;
+      this.starAwarded = progress.starAwarded || false;
+      this.starBronzeBlackHorseAlpha = progress.starBronzeBlackHorseAlpha || 0;
+      this.level01HighScore = progress.level01HighScore || 0;
+      this.totalPlays = progress.totalPlays || 0;
+      this.bestTime = progress.bestTime || 0;
+      this.averageTime = progress.averageTime || 0;
+      this.completionRate = progress.completionRate || 0;
+      this.perfectGames = progress.perfectGames || false;
+      this.totalAttempts = progress.totalAttempts || 0;
+      this.completionTime = progress.completionTime || 0;
+      this.isPerfectGame = progress.isPerfectGame || false;
+      this.level01Completed = progress.level01Completed || false;
+    // ✅ 3. UPDATE USER STATUS DARI BACKEND RESPONSE
+      this.newUser = progressRes.newUser || false;
+      this.winUser = progressRes.winUser || false;
+      this.lossUser = progressRes.lossUser || false;
+      this.isGameOver = progressRes.isGameOver || false;
+      
+      // ✅ 4. UPDATE WINDOW GLOBAL VARIABLES
+      window.level01Score = this.level01Score;
+      window.starAlpha = this.starAlpha;
+      
+      // ✅ 5. UPDATE UI JIKA SUDAH ADA
+      if (this.scoreText) {
+        this.scoreText.setText(this.level01Score.toString().padStart(5, '0'));
+      }
+      if (this.starBronzeBlackHorse && this.starAlpha > 0) {
+        this.starBronzeBlackHorse.setAlpha(this.starAlpha);
+      } 
+    // ✅ 6. SYNC KE LOCALSTORAGE SEBAGAI BACKUP
+      const userData = {
+        gameProgress: progress,
+        newUser: progressRes.newUser,
+        winUser: progressRes.winUser,
+        lossUser: progressRes.lossUser,
+        isGameOver: progressRes.isGameOver,
+        lastSyncFromBackend: new Date().toISOString(),
+        backendSyncSuccess: true
+      };
+      localStorage.setItem(`gameData-${email}`, JSON.stringify(userData));
+      
+      console.log(`✅ User data initialized from backend:`, {
+        level01Score: this.level01Score,
+        totalPlays: this.totalPlays,
+        newUser: this.newUser,
+        winUser: this.winUser,
+        lossUser: this.lossUser,
+        isGameOver: this.isGameOver
+      });
+    return {
+        success: true,
+        source: 'backend',
+        progress: progress,
+        userStatus: {
+          newUser: this.newUser,
+          winUser: this.winUser,
+          lossUser: this.lossUser,
+          isGameOver: this.isGameOver
+        }
+      };
+      
+    } else {
+      console.warn('❌ Backend response invalid, using fallback initialization');
+      throw new Error('Backend response invalid');
+    }
+    
+  } catch (error) {
+    console.warn('❌ Backend initialization failed, using localStorage fallback:', error);
+    
+    // ✅ 7. FALLBACK KE LOCALSTORAGE + DEFAULT VALUES
+    let userData = JSON.parse(localStorage.getItem(`gameData-${email}`)) || {};
+    
+    if (userData.gameProgress) {
+      // Update dari localStorage yang ada
+      this.level01Score = userData.gameProgress.level01Score || 0;
+      this.starAlpha = userData.gameProgress.starAlpha || 0;
+      this.starBronzeBlackHorseAlpha = userData.gameProgress.starBronzeBlackHorseAlpha || 0;
+      this.starAwarded = userData.gameProgress.starAwarded || false;
+      this.level01HighScore = userData.gameProgress.level01HighScore || 0;
+      this.totalPlays = userData.gameProgress.totalPlays || 0;
+      
+     // Kalkulasi user status dari localStorage (konsisten dengan backend)
+      this.newUser = !userData.gameProgress || userData.gameProgress.totalPlays === 0;
+      this.winUser = userData.gameProgress && userData.gameProgress.totalPlays >= 1 && (userData.gameProgress.level01Score || 0) > 0;
+      this.lossUser = userData.gameProgress && userData.gameProgress.totalPlays >= 3 && (userData.gameProgress.level01Score || 0) === 0;
+      this.isGameOver = this.lossUser;
+      
+      console.log(`📥 User data loaded from localStorage fallback:`, {
+        level01Score: this.level01Score,
+        totalPlays: this.totalPlays,
+        newUser: this.newUser,
+        winUser: this.winUser,
+        lossUser: this.lossUser
+      });
+    } else {
+      // ✅ 8. DEFAULT INITIALIZATION UNTUK USER BARU
+      this.level01Score = 0;
+      this.starAlpha = 0;
+      this.starBronzeBlackHorseAlpha = 0;
+      this.starAwarded = false;
+      this.level01HighScore = 0;
+      this.totalPlays = 0;
+      this.bestTime = 0;
+      this.averageTime = 0;
+      this.completionRate = 0;
+      this.perfectGames = false;
+      this.totalAttempts = 0;
+      this.completionTime = 0;
+      this.isPerfectGame = false;
+      this.level01Completed = false;
+      
+      // User status untuk user baru
+      this.newUser = true;
+      this.winUser = false;
+      this.lossUser = false;
+      this.isGameOver = false;
+      
+    // ✅ 9. SAVE DEFAULT DATA KE LOCALSTORAGE DAN BACKEND
+      userData = {
+        gameProgress: {
+          level01Completed: false,
+          level01Score: 0,
+          level01HighScore: 0,
+          totalPlays: 0,
+          bestTime: 0,
+          averageTime: 0,
+          completionRate: 0,
+          perfectGames: false,
+          totalAttempts: 0,
+          completionTime: 0,
+          isPerfectGame: false,
+          starAlpha: 0,
+          starBronzeBlackHorseAlpha: 0,
+          starAwarded: false,
+        },
+        newUser: true,
+        winUser: false,
+        lossUser: false,
+        isGameOver: false,
+        initializedFromDefault: true,
+        lastSyncFromBackend: new Date().toISOString()
+      };
+      localStorage.setItem(`gameData-${email}`, JSON.stringify(userData));
+      
+      // ✅ 10. SYNC DEFAULT DATA KE BACKEND
+      try {
+        await this.updateUserProgress(email, userData.gameProgress);
+        console.log(`✅ Default user data synced to backend for new user: ${email}`);
+      } catch (syncError) {
+        console.warn('❌ Failed to sync default data to backend:', syncError);
+      }
+      
+      console.log(`🆕 New user initialized with default data: ${email}`);
+    }
+    
+    // ✅ 11. UPDATE WINDOW GLOBAL DARI FALLBACK/DEFAULT
+    window.level01Score = this.level01Score;
+    window.starAlpha = this.starAlpha;
+    window.starBronzeBlackHorseAlpha = this.starBronzeBlackHorseAlpha;
+    window.starAwarded = this.starAwarded;
+
+    // Update UI jika sudah ada
+    if (this.scoreText) {
+      this.scoreText.setText(this.level01Score.toString().padStart(5, '0'));
+    }
+    
+    return {
+      success: true,
+      source: 'fallback',
+      progress: userData.gameProgress,
+      userStatus: {
+        newUser: this.newUser,
+        winUser: this.winUser,
+        lossUser: this.lossUser,
+        isGameOver: this.isGameOver
+      }
+    };
+  }
+}
+
+// ========== ENHANCED SECURE LOGIN & PAYMENT SYSTEM ==========
+// ✅ GLOBAL VARIABLES:
+let loginInProgress = false;
+let paymentCheckInterval = null;
+
+// Add scroll functionality to canvas
+  window.addScrollToCanvas();
+
+  // ✅ ENHANCED LOGIN BUTTON WITH level01Score MANAGEMENT: WITH LAZY LOAD 
+// ✅ ENHANCED LOGIN HANDLER: ------ Mulai login handler ------------------- 
+  document.getElementById("loginBtn").onclick = async function(event) {
+  event.preventDefault();
+  event.stopPropagation();
+  if (window.SandboxRuntime?.mode === 'sandbox') {
+    alert('Sandbox login is not ready yet. Please wait for the game to load.');
+    return;
+  }
+ 
+  const inputEmail = document.getElementById('emailInput').value.trim();
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  
+  if (!inputEmail) {
+    alert("Please enter your email address!");
+    loginInProgress = false;
+    return;
+  }
+  if (!emailPattern.test(inputEmail)) {
+    alert("Please enter a valid email address!");
+    loginInProgress = false;
+    return;
+  }
+
+  if (loginInProgress) return;
+  loginInProgress = true;
+
+  const loginBtn = document.getElementById('loginBtn');
+  const originalText = loginBtn.textContent;
+  loginBtn.disabled = true;
+  loginBtn.textContent = 'Please Wait...';
+  loginBtn.style.opacity = '0.6';
+
+
+ // Register user (di index.html)
+async function registerUser(email) { 
+    try {
+  const response = await axios.post(
+    `${window.BACKEND_URL}/api/users/register`,
+    { email: email.toLowerCase().trim() },
+    { timeout: 200000 }
+  );
+  const data = response.data;
+  console.log('✅ Backend email verification successful:', data.message);
+  return true;
+} catch (error) {
+ if (error.response && error.response.data) {
+  const errorData = error.response.data;
+  console.log('⚠️ Backend responded with error:', errorData.message);
+
+  // If email already exists, that's OK for login
+  if (error.response.status === 409 && errorData.message.includes('already exists')) {
+    console.log('✅ Email already registered - allowing login');
+    return true;
+  }
+
+  throw new Error(`Backend error: ${errorData.message}`);
+}
+// Tambahan error handling
+    console.error('❌ Backend verification failed:', error.message);
+    return false;
+}
+}  
+try {
+    // Proses register ke backend
+    console.log('Step 1: Registering user...');
+    const registered = await registerUser(inputEmail);
+    console.log('Step 2: Registered?', registered);
+    if (!registered) {
+      alert('Failed to register email. Please try again.');
+      return;
+    }
+
+    //localStorage.setItem("email", inputEmail);
+    console.log('📧 Attempting login with email:', inputEmail);
+    
+    console.log('Step 3: Sending verification email...');
+    // Selalu cek ke backend, kirim kode verifikasi ke email
+    await window.resendVerificationEmail(inputEmail);
+    console.log('Step 4: Showing verification box...');
+    // Tampilkan verificationBox, sembunyikan login dan logoutBtn
+    document.getElementById("loginBox").classList.add("hidden"); 
+    document.getElementById("loginBox").style.display = "none";
+    document.getElementById("logoutBtn").style.display = "none";
+    // Tampilkan verificationBox
+    document.getElementById("verificationBox").style.zIndex = "1000";
+    document.getElementById("verificationBox").style.display = "block";
+    document.getElementById("verificationCodeInput").style.display = "inline-block";
+    document.getElementById("verifyBtn").style.display = "inline-block";
+    console.log('✅ Verification box displayed');
+  } catch (error) {
+    if (error.response && error.response.data) {
+      const errorData = error.response.data;
+    }
+   // if (window.hidePleaseWaitMessage) hidePleaseWaitMessage();
+   // console.error('❌ Login error:', error.message);
+   // alert('Login Error: ' + error.message);
+  } finally {
+    setTimeout(() => {
+      loginBtn.disabled = false;
+      loginBtn.textContent = originalText;
+      loginBtn.style.opacity = '1';
+      loginInProgress = false;
+    }, 800);
+  }
+  }
+// END OF LOGIN HANDLER 
+//--------------Batas login handler-------------------
+  
+// ✅ ENHANCED VERIFICATION HANDLER:
+ // Handler tombol Verify
+  document.getElementById("verifyBtn").onclick = async function() {
+  if (window.SandboxRuntime?.mode === 'sandbox') {
+    alert('Sandbox login is not ready yet. Please wait for the game to load.');
+    return;
+  }
+  const email = document.getElementById('emailInput').value.trim();
+  const raw = document.getElementById('verificationCodeInput').value || '';
+  const code = raw.toUpperCase().replace(/[^A-Z0-9]/g, ''); // normalisasi OTP 
+  //const code = document.getElementById('verificationCodeInput').value.trim();
+
+  try {
+    const response = await axios.post(
+      `${window.BACKEND_URL}/api/users/verify-email`,
+      { email, verificationCode: code },
+      { timeout: 200000 }
+    );
+    const data = response.data;
+    console.log('✅ Email verification response:', data);
+
+    //if (data.emailVerified === true) {
+    if (data.user && data.user.emailVerified === true) {
+      //alert('Email verified successfully! Welcome to Black Horse Puzzle!');
+      document.getElementById("verificationCodeInput").value = "";
+      localStorage.setItem("email", email);
+      localStorage.setItem("user_logged_in", "true");
+      document.getElementById("verificationBox").style.display = "none";
+      document.getElementById("logoutBtn").style.display = "inline-block";
+      window.setLoginBoxVisibility?.(false);
+
+      document.getElementById("verificationCodeInput").value = "";
+      if (window.Phaser && window.game && window.game.scene) {
+        //window.game.scene.start(`${window.BACKEND_URL}/Scenes/SplashScene.js`);
+        window.game.scene.start("SplashScene"); // ✅ BENAR
+      }
+      if (window.showSuccessNotification) {
+        showSuccessNotification('✅ Email Verified - Welcome!');
+      }
+    } else {
+      alert('Verification failed: ' + (data.message || 'Please check your email address.'));
+    }
+  } catch (error) {
+    alert('Verification failed: ' + error.message);
+  }
+}
+
+
+//  EMAIL VERIFICATION FUNCTIONS:
+function verifyEmailFormat(email) {
+  const emailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+  return emailPattern.test(email);
+}
+// EMERGENCY FIX - PASTE SEKARANG:
+console.log('🚨 FIXING DUPLICATE FUNCTION - ADDING REAL BACKEND VERIFICATION');
+console.log('Username yang dikirim:', this.username);
+
+
+async function checkEmailVerifiedFromBackend(email) {
+  try {
+    const response = await axios.post(
+      `${window.BACKEND_URL}/api/users/check-email`,
+      { email: email},
+      { timeout: 200000 }
+    );
+    return response.data && response.data.emailVerified === true;
+  } catch (error) {
+    return false;
+  }
+}
+
+//RESEND VERIFICATION BUTTON HANDLER
+document.getElementById("resendVerificationBtn").onclick = async function() {
+  if (window.SandboxRuntime?.mode === 'sandbox') {
+    alert('Sandbox login is not ready yet. Please wait for the game to load.');
+    return;
+  }
+  const email = document.getElementById('emailInput').value.trim();
+  if (!email) {
+    alert('Please enter your email address!');
+    return;
+  }
+  await window.resendVerificationEmail(email);
+};
+
+//  Create missing window.gameUtils
+window.gameUtils = {
+    validateEmail: function(email) {
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        return emailRegex.test(email);
+    }
+};
+    // ✅ ENHANCED EMAIL RESEND VERIFICATION CODE
+window.resendVerificationEmail = async function(email) {
+  try {
+    const response = await axios.post(
+      `${window.BACKEND_URL}/api/users/resend-verification`,
+      { email },
+      { timeout: 200000 }
+    );
+    const data = response.data;
+    if (data.success) {
+      alert("Verification code sent to your email! Check inbox or spam. If invalid, resend and use the new code.");
+      console.log('✅ Resend verification success:', email);
+      return true;
+    } else {
+      alert('Failed to resend verification code. Please try again later.');
+      console.warn('❌ Resend verification failed:', data.message || 'Unknown error');
+      return false;
+    }
+  } catch (error) {
+    console.error('❌ Error resend verification:', error.message);
+    alert('An error occurred while resending the code. Please try again later.');
+    return false;
+  }
+};
+
+document.getElementById("loginAgainBtn").onclick = function() {
+  // Sembunyikan verificationBox
+  document.getElementById("verificationBox").style.display = "none";
+  // Tampilkan loginBox
+  //document.getElementById("loginBox").style.display = "block";
+  window.setLoginBoxVisibility?.(true);
+  document.getElementById("emailInput").focus();
+};
+
+//  Create proper showMessage function
+window.showMessage = function(message, color = '#ff6b6b') {
+    alert(message);
+    console.log('📢 Message:', message);
+};   
+
+
+// Redefine verifyEmailWithBackend with actual backend connection
+//async function verifyEmailWithBackend(email) {
+window.verifyEmailWithBackend = async function(email) {
+  try {
+    console.log('📧 Verifying email with backend:', email);
+
+    // Step 1: Local format validation first
+    //const isValid = verifyEmailFormat(email);
+    const isValidFormat = verifyEmailFormat(email);
+    if (!isValidFormat) {
+      console.log('❌ Invalid email format');
+      return false;
+    }   
+ 
+    // Step 2: Backend verification
+    console.log('🔗 Attempting backend connection...');
+    const result = await registerUser(email);
+    if (result) {
+      return true;
+    }
+
+     // Fallback jika backend gagal
+    return false;
+    } catch (error) {
+    // Enhanced error handling with fallback
+    if (error.name === 'AbortError') {
+      console.log('⏰ Backend timeout - using fallback validation');
+    } else if (error.message.includes('Failed to Axios request')) {
+      console.log('🌐 Network error - using fallback validation');
+    } else if (error.message.includes('CORS')) {
+      console.log('🔒 CORS error - using fallback validation');
+    }
+    // FALLBACK: If backend fails but email format is valid, allow login
+    const isValidFormat = verifyEmailFormat(email);
+    if (isValidFormat) {
+      console.log('✅ Using fallback validation - email format valid');
+      return true;
+    }
+    return false;
+  }
+};
+
+// Tambahkan fungsi unlock global
+window.unlockPlayAndHideGameOver = function() {
+  // Dapatkan scene Level01Scene
+  const level01 = window.game && window.game.scene && window.game.scene.getScene("Level01Scene");
+  if (!level01) return;
+
+ 
+  if (level01.lv01Puzzle10Btn) {
+    level01.lv01Puzzle10Btn.setInteractive();
+    level01.lv01Puzzle10Btn.setAlpha(1);
+  }
+
+  // Hilangkan panel Game Over jika ada
+  if (level01.gameOverReturnElements) {
+    level01.gameOverReturnElements.forEach(el => el && el.destroy());
+    level01.gameOverReturnElements = null;
+  }
+  if (level01.gameOverImg) {
+    level01.gameOverImg.destroy();
+    level01.gameOverImg = null;
+  }
+
+  // Hapus panel konfirmasi pembayaran jika ada (line 3342, 3346)
+  if (level01.payPanel) {
+    level01.payPanel.destroy();
+    level01.payPanel = null;
+  }
+  if (level01.payText) {
+    level01.payText.destroy();
+    level01.payText = null;
+  }
+  if (level01.payQR) {
+    level01.payQR.destroy();
+    level01.payQR = null;
+  }
+  if (level01.payBtn) {
+    level01.payBtn.destroy();
+    level01.payBtn = null;
+  }
+  if (level01.cancelBtn) {
+    level01.cancelBtn.destroy();
+    level01.cancelBtn = null;
+  }
+
+  // Reset flag Game Over
+  level01.isGameOver = false;
+  level01.isGameOverClosed = false;
+
+  // (Opsional) Log
+  console.log('✅ Game unlocked: Play & Puzzle enabled, Game Over & payment panel hidden');
+};
+
+
+console.log('✅ REAL BACKEND VERIFICATION READY - CONNECT TO RENDER.COM');
+
+ // ✅ GET USER CLASSIFICATION:
+    //const email = localStorage.getItem("email"); pasang di atas dekat pemanggil initUserData
+    const history = getPlayerGameHistory(email);
+    const currentScore = parseInt(localStorage.getItem(`score_${email}`) || 0);
+    const totalPlays = history.totalGamesPlayed || 0;
+
+    // ✅ Tambahkan ini untuk ambil status pembayaran
+    const paymentData = JSON.parse(localStorage.getItem(`gameData-${email}`) || '{}');
+    const isPaid = paymentData.isPaid === true;
+    
+    // ✅ PROPER USER CLASSIFICATION:
+    const newUser = totalPlays === 0;  // Only 0 plays = new user
+    const winUser = totalPlays >= 1 && currentScore > 0;  // 1 dst plays = active user
+    const lossUser = totalPlays >= 3 && currentScore === 0 && !isPaid;  // 3+ plays, no score, no payment
+    
+    console.log('👤 User classification:', { 
+      newUser, 
+      winUser, 
+      lossUser, 
+      currentScore, 
+      totalPlays, 
+      isPaid 
+    });
+    
+   //✅ UPDATE GAME OVER STATE:
+    if (isPaid) {
+      window.unlockPlayAndHideGameOver();
+      //localStorage.setItem(`gameOver_${email}`, 'false');
+      localStorage.setItem(`gameOver_${email}`, 'false');
+    } else if (lossUser) {
+      localStorage.setItem(`gameOver_${email}`, 'true');
+    } 
+
+// ✅ ENHANCED level01Score MANAGEMENT FUNCTIONS (ADD FIRST):
+// ✅ ENHANCED GET PLAYER GAME level01Score AND HISTORY
+function getPlayerGameHistory(email) {
+  const history = localStorage.getItem(`gameHistory_${email}`);
+  return history ? JSON.parse(history) : {
+    hasPlayedBefore: false,
+    totalGamesPlayed: 0,
+    highestScore: 0,
+    gameOvers: 0,
+    lastPlayedDate: null,
+    favoriteGiven: false
+  };
+}
+
+
+// ✅ ENHANCED UPDATE PLAYER GAME level01Score HISTORY
+function updatePlayerGameHistory(email, updates) {
+  const history = getPlayerGameHistory(email);
+  const updatedHistory = { ...history, ...updates };
+  localStorage.setItem(`gameHistory_${email}`, JSON.stringify(updatedHistory));
+  console.log('📊 Game history updated for:', email, updatedHistory);
+  return updatedHistory;
+}
+
+// ✅ ENHANCED CHECK PLAYER level01Score STATUS 
+function checkPlayerScoreStatus(email) {
+  const currentScore = parseInt(localStorage.getItem(`score_${email}`) || 0);
+  const history = getPlayerGameHistory(email);
+  //localStorage.setItem(`score_${email}`, '0');
+  //const currentScore = 0; // Selalu 0, tidak ada angka 3
+  
+  console.log('🔍 Checking level01Score status for:', email);
+  console.log('Current level01Score:', currentScore);
+  console.log('Game history:', history);
+  
+  return {
+    currentScore: currentScore,
+    hasPlayedBefore: history.hasPlayedBefore,
+    canPlay: !history.hasPlayedBefore || currentScore > 0, // User baru atau user lama dengan level01Score > 0
+    needsFavorite: currentScore === 0 && history.hasPlayedBefore && !history.favoriteGiven,
+    isGameOver: currentScore === 0 && history.hasPlayedBefore,
+    lockPlay: currentScore === 0 && history.hasPlayedBefore,
+    history: history
+  };
+}
+
+  // Cari posisi logoutBox
+  const logoutBox = document.getElementById('logoutBtn');
+  const rect = logoutBox ? logoutBox.getBoundingClientRect() : { top: 20, left: window.innerWidth - 180 };
+
+  const warning = document.createElement('div');
+
+
+// ✅ UTILITY FUNCTIONS:
+function showLoginForm() {
+  //document.getElementById("loginBox").style.display = "block";
+  window.setLoginBoxVisibility?.(true);
+  document.getElementById("emailInput").style.display = "inline-block";
+  document.getElementById("loginBtn").style.display = "inline-block";
+  document.getElementById("logoutBtn").style.display = "none";
+}
+
+//-------------------------------------------------------------------------------------------
+// ✅ ENHANCED DOMCONTENTLOADED WITH level01Score MANAGEMENT:
+window.addEventListener('DOMContentLoaded', async function() {
+  if (window.SandboxRuntime?.mode === 'sandbox') return;
+  
+  const email = localStorage.getItem("email");
+  let userData = JSON.parse(localStorage.getItem(`gameData-${email}`)) || {};
+
+  console.log('📄 Enhanced Black Horse Puzzle - Initializing secure system');
+  
+  if (email) {
+    // ✅ TAMBAH: Auto-sync dengan backend saat page load
+    try {
+      console.log('🔄 Starting initial backend sync...');
+      const syncResult = await syncProgressFromBackend(email);
+      
+      if (syncResult.success) {
+        console.log('✅ Initial backend sync successful');
+        // ✅ TAMBAH: Update userData dengan data dari backend
+        userData = JSON.parse(localStorage.getItem(`gameData-${email}`)) || {};
+        
+        // ✅ TAMBAH: Check payment status juga
+        const paymentData = await window.checkPaymentStatusFromBackend(email);
+        console.log('💳 Initial payment check:', paymentData);
+        window.updateGamePaymentStatus(paymentData.isPaid, paymentData.method);
+        
+        // ✅ User classification dilakukan DI SINI
+        const scoreStatus = checkPlayerScoreStatus(email);
+        
+        // ✅ TAMBAH: Start auto-sync setelah initial sync berhasil
+        window.startAutoSync(email);
+        
+      } else {
+        console.log('⚠️ Backend sync failed, using local data');
+      }
+    } catch (syncError) {
+      console.error('❌ Initial sync error:', syncError);
+    }
+
+    const isValidEmail = verifyEmailFormat(email);
+    if (isValidEmail) {
+      // ✅ UBAH: Gunakan data yang sudah di-sync dari backend
+      const scoreStatus = checkPlayerScoreStatus(email);
+      
+      // ✅ CHECK PAYMENT STATUS FIRST BEFORE SHOWING WARNING:
+      try {
+        const paymentData = await window.checkPaymentStatusFromBackend(email);
+        console.log('💳 Payment status check:', paymentData);
+        
+        if (paymentData && paymentData.isPaid === true) {
+          console.log('✅ Payment detected - user can play normally');
+          // Clear game over state
+          localStorage.removeItem(`gameOver_${email}`);
+          
+          // ✅ TAMBAH: Update payment status in userData
+          userData.isPaid = true;
+          localStorage.setItem(`gameData-${email}`, JSON.stringify(userData));
+
+          // Don't show warning - user already paid
+        } else if (scoreStatus.needsFavorite) {
+          console.log('⚠️ User needs to give favorite to continue');
+          // showGameOverWarning(email); // Only show if no payment
+        }
+      } catch (error) {
+        console.error('❌ Payment check error:', error);
+        
+        // Fallback: show warning only if really needed
+        if (scoreStatus.needsFavorite) {
+          // showGameOverWarning(email);
+        }
+      }
+      
+      console.log('✅ User logged in successfully with enhanced features');
+    } else {
+      console.log('❌ Invalid email format, clearing login');
+      //localStorage.removeItem("email");
+      showLoginForm();
+    }
+  } else {
+    // Show login form
+    document.getElementById("loginBox").style.display = "block";
+    document.getElementById("verificationBox").style.display = "none";
+    document.getElementById("logoutBtn").style.display = "none";
+  }
+  // ✅ TAMBAH: Hide loader setelah semua initialization selesai
+  const loader = document.getElementById('loader');
+  if (loader) {
+    setTimeout(() => {
+      loader.style.display = 'none';
+    }, 1000);
+  }
+
+});
+
+// async function handleScoreStatus(inputEmail, scoreStatus) { DIHAPUS KARENA MEMANGGIL UPDATEGAMESCORE YG SUDAH DIHAPUS YG DIPAKAI UPDATEUSERPROGRESS
+
+        
+        
+if (window.Phaser && window.game && window.game.scene) {
+    //window.game.scene.start(`${window.BACKEND_URL}/Scenes/SplashScene.js`); //dari Level01Scene ganti ke SplashScene 
+     window.game.scene.start("SplashScene"); // ✅ BENAR
+    // Tambahkan kode ini untuk menyembunyikan level01Score:
+      setTimeout(() => {
+      const level01 = window.game?.scene?.getScene("Level01Scene");
+      if (level01 && level01.scoreText && typeof level01.scoreText.setVisible === 'function') {
+        level01.scoreText.setVisible(false);
+      }
+    }, 1000); // 1 detik setelah scene start 
+  
+      console.log('✅ Enhanced login complete');
+     alert("Login failed. Please try again.");
+    }
+
+
+  // ✅ ENHANCED LOGOUT BUTTON:
+  document.getElementById("logoutBtn").onclick = async function() {
+    if (window.SandboxRuntime?.mode === 'sandbox') {
+      alert('Sandbox logout is not ready here. Please return to the Sandbox login screen.');
+      return;
+    }
+    // Hentikan autoSaveInterval jika scene masih aktif (autoSaveInterval ada di Level01Scene line 156)
+     const level01 = window.game?.scene?.getScene('Level01Scene');
+     if (level01 && level01.autoSaveInterval) clearInterval(level01.autoSaveInterval);
+
+    console.log('🔄 Starting enhanced logout process...');
+    
+    const email = localStorage.getItem("email");
+    
+    stopPaymentMonitoring();
+    
+    
+    //localStorage.removeItem("email");
+    localStorage.removeItem("email");
+    localStorage.removeItem("user_logged_in");
+    document.getElementById("emailInput").value = "";
+    window.setLoginBoxVisibility?.(true);
+    //document.getElementById("loginBox").style.display = "block";
+    document.getElementById("emailInput").style.display = "inline-block";
+    document.getElementById("loginBtn").style.display = "inline-block";
+    document.getElementById("logoutBtn").style.display = "none";
+    
+    //if (window.level01Score !== undefined) window.level01Score = 0;
+    //window.playerScore = 0;
+    
+    // Remove any warning dialogs
+    const warning = document.getElementById('game-over-warning');
+    if (warning) warning.remove();
+    const favoriteMenu = document.getElementById('favorite-menu');
+    if (favoriteMenu) favoriteMenu.remove();
+    
+    if (window.showSuccessNotification) {
+      showSuccessNotification('👋 Logout successful - Welcome back!');
+    }
+    
+    if (window.Phaser && window.game && window.game.scene) {
+      //window.game.scene.scenes.forEach(scene => scene.scene.restart());
+      const activeScene = window.game.scene.scenes.find(
+        scene => scene.scene.isActive() &&
+                 scene.sys.settings.key !== 'SplashScene'
+      );
+
+      if (activeScene) {
+        activeScene.scene.start('SplashScene');
+      } else if (!window.game.scene.isActive('SplashScene')) {
+        window.game.scene.start('SplashScene');
+      }
+
+      //const level01 = window.game.scene.getScene(`${window.BACKEND_URL}/Scenes/Level01Scene.js`);
+      const level01 = window.game.scene.getScene("Level01Scene");
+      if (level01 && level01.playBtn) {
+        level01.playBtn.disableInteractive();
+        level01.playBtn.setAlpha(0.5);
+
+        const history = getPlayerGameHistory(email);
+        const newUser = !history || !history.hasPlayedBefore || (history.totalGamesPlayed || 0) < 3;
+        //console.log('INDEX: PlayBtn diaktifkan di sini', { isPaid, newUser });
+        const paymentResult = await checkPaymentStatus(email);
+        console.log('INDEX: PlayBtn diaktifkan di sini', { isPaid: paymentResult.paid, newUser, });
+      }
+      
+      /*setTimeout(() => {
+        //if (window.Phaser && window.game && window.game.scene) {
+        //window.game.scene.start(`${window.BACKEND_URL}/Scenes/SplashScene.js`);
+        window.game.scene.start("SplashScene"); // ✅ BENAR
+      }, 1500);*/
+    }
+    
+    console.log('✅ Enhanced logout complete');
+  };
+  
+  // ✅ SETUP LOGOUT BUTTON:
+  const logoutBtn = document.getElementById('logoutBtn');
+  if (logoutBtn) {
+    logoutBtn.style.zIndex = '9990';
+    logoutBtn.style.position = 'fixed';
+    logoutBtn.style.pointerEvents = 'auto';
+    logoutBtn.style.top = '18px';
+    logoutBtn.style.right = '32px';
+    
+    const loader = document.getElementById('loader');
+    if (loader) {
+      loader.style.display = 'none';
+    }
+    
+    const coverBlank = document.getElementById('coverBlank');
+    if (coverBlank) {
+      coverBlank.style.display = 'none';
+    }
+    
+    console.log('✅ Logout button setup complete');
+  }
+
+  //--------------------------------------------------------------------------------------------
+
+    
+// ✅ ENHANCED MULTI-PAYMENT VERIFICATION FUNCTIONS:
+
+// 1. CREATE ORDER PAYPAL
+async function createPayPalOrder(email, amount, message = 'Black Horse Puzzle Support') {
+  try {
+    const response = await axios.post(
+      `${window.BACKEND_URL}/api/create-order`,
+      {
+        email,
+        amount,
+        message
+      },
+      { timeout: 200000 }
+    );
+    const data = response.data;
+    if (data.success && data.paypalOrderId && data.approvalUrl) {
+      // Simpan orderId untuk proses selanjutnya
+      localStorage.setItem(`paypalOrderId_${email}`, data.paypalOrderId);
+      // Redirect user ke PayPal approval
+      window.open(data.approvalUrl, '_blank');
+      return data.paypalOrderId;
+    } else {
+      alert('❌ Failed to create PayPal order: ' + (data.error || 'Unknown error'));
+      return null;
+    }
+  } catch (error) {
+    console.error('❌ Error creating PayPal order:', error.message);
+    alert('❌ Error creating PayPal order: ' + error.message);
+    return null;
+  }
+}
+
+// 2.✅ CAPTURE PEMBAYARAN SETELAH USER APPROVE DI PAYPAL
+async function capturePayPalOrder(paypalOrderId, email) {
+  try {
+    const response = await axios.post(
+      `${window.BACKEND_URL}/api/capture-order/${paypalOrderId}`,
+      { email },
+      { timeout: 200000 }
+    );
+    const data = response.data;
+    if (data.success && data.paypalOrderId === paypalOrderId) {
+      // Tandai payment verified di localStorage
+      localStorage.setItem(`paymentVerified_${email}`, 'true');
+      localStorage.removeItem(`gameOver_${email}`);
+      //localStorage.setItem(`score_${email}`, "0");
+      // Unlock fitur game jika scene aktif
+      if (window.Level01Scene && typeof window.Level01Scene.prototype.unlockGameAfterPurchase === 'function') {
+        //const scene = window.game && window.game.scene && window.game.scene.getScene(`${window.BACKEND_URL}/Scenes/Level01Scene.js`);
+        const scene = window.game && window.game.scene && window.game.scene.getScene("Level01Scene");
+        if (scene && typeof scene.unlockGameAfterPurchase === 'function') {
+          scene.unlockGameAfterPurchase();
+        }
+      }
+      window.location.href = "/index.html";
+      return true;
+    } else {
+      alert('❌ Payment not verified yet.');
+      window.location.href = "/payment-error.html";
+      return false;
+    }
+  } catch (error) {
+    console.error('❌ Error capturing PayPal order:', error.message);
+    alert('❌ Failed to capture PayPal payment: ' + error.message);
+    window.location.href = "/payment-error.html";
+    return false;
+  }
+}
+
+// 6.✅ PAYPAL TOKEN VERIFICATION FUNCTION:
+async function verifyPayPalToken(token, payerID, email) {
+  try {
+    console.log('🅿️ Verifying PayPal token:', token);
+
+    // Axios tidak mendukung AbortController langsung, jadi timeout pakai config
+    const response = await axios.post(
+      `${window.BACKEND_URL}/api/verify-paypal-token`,
+      { token, payerID, email },
+      { timeout: 200000 } // timeout dalam ms
+    );
+
+    const data = response.data;
+    console.log('🅿️ PayPal token verification result:', data);
+
+    return data.verified && data.status === 'APPROVED';
+
+  } catch (error) {
+    console.warn('⚠️ PayPal token verification failed:', error.message);
+    
+    // ✅ FALLBACK - ASSUME VALID IF TOKEN AND PAYER ID EXIST:
+    if (token && payerID && token.length > 10 && payerID.length > 10) {
+      console.log('🅿️ Using fallback verification - token and PayerID look valid');
+      return true;
+    }
+    
+    return false;
+  }
+}
+
+// 5.✅ PAYPAL VERIFICATION FUNCTIONS: Verify Order PayPal
+async function verifyPayPalOrder(orderId, email) {
+  try {
+    console.log('🅿️ Verifying PayPal order:', orderId);
+
+    // Axios timeout pakai config
+    const response = await axios.post(
+      `${window.BACKEND_URL}/api/verify-paypal`,
+      {paypalOrderId: orderId, email },
+      { timeout: 200000 }
+    );
+
+    const data = response.data;
+    console.log('🅿️ PayPal order verification result:', data);
+
+    return data.verified && data.status === 'COMPLETED';
+
+  } catch (error) {
+    console.warn('⚠️ PayPal order verification failed:', error.message);
+    
+    // ✅ FALLBACK - ASSUME VALID IF ORDER ID EXISTS:
+    if (orderId && orderId.length > 10) {
+      console.log('🅿️ Using fallback verification - order ID looks valid');
+      return true;
+    }
+    return false;
+  }
+}
+
+//------------------------------------------------------------------------------------------------------------
+async function startPaymentMonitoring(email) {
+  // Monitor payment status every minute
+  if (paymentCheckInterval) {
+    clearInterval(paymentCheckInterval);
+  }
+  
+  paymentCheckInterval = setInterval(async () => {
+    try {
+      //checkPaymentStatus(email);
+      const result = await checkPaymentStatus(email);
+      const paymentData = await window.checkPaymentStatusFromBackend(email);
+      window.updateGamePaymentStatus(paymentData.isPaid, paymentData.method);
+     } catch (monitoringError) {
+      console.error('❌ Payment monitoring error:', monitoringError);
+     // ✅ SHOW ERROR NOTIFICATION: ----muncul error di F12
+     if (window.showErrorNotification) {
+     showErrorNotification('❌ Payment monitor error: ' + monitoringError.message);
+  }
+ }
+ }, 3000); // Check every minute
+   console.log('🔄 Payment monitoring started for:', email);
+}
+  
+ // ADD ini setelah DOM ready event handler (around line 709):
+
+async function performSecureLogout() {
+  const email = localStorage.getItem('email');
+  let winUser = false;
+ if (email && localStorage.getItem(`gameData-${email}`)) {
+    const gameData = JSON.parse(localStorage.getItem(`gameData-${email}`));
+    winUser = gameData.gameProgress?.level01Completed === true;
+  }
+
+  try {
+    console.log('🔄 Starting secure logout...');
+    
+    // Stop payment monitoring
+    stopPaymentMonitoring();
+    
+    // Complete data cleanup
+    //localStorage.removeItem('email');
+    localStorage.removeItem("user_logged_in");
+    if (email) {
+      localStorage.removeItem(`gameOver_${email}`);
+      localStorage.removeItem(`welcomeBackShown`);
+      localStorage.removeItem(`hasClaimedHat`);
+    }
+    // Reset global scores
+    //if (!winUser) {
+    //if (window.level01Score !== undefined) window.level01Score = 0;
+    //window.playerScore = 0;
+    //}
+    
+    // Clear form
+    document.getElementById("emailInput").value = "";
+    
+    // Show login form
+    showLoginForm();
+    window.setLoginBoxVisibility?.(true);
+    document.getElementById("logoutBtn").style.display = "none";
+    
+    // ✅ ENHANCED LOGOUT - BACK TO SPLASHSCENE:
+    if (window.Phaser && window.game && window.game.scene) {
+      console.log('🎮 Stopping all game scenes...');
+      
+      // Stop all active scenes
+      window.game.scene.scenes.forEach(scene => {
+        if (scene.scene && scene.scene.isActive()) {
+          scene.scene.stop();
+        }
+      });
+      
+      // Disable play button
+      //const level01 = window.game.scene.getScene(`${window.BACKEND_URL}/Scenes/Level01Scene.js`);
+      const level01 = window.game.scene.getScene("Level01Scene");
+      if (level01 && level01.playBtn) {
+        level01.playBtn.disableInteractive();
+        level01.playBtn.setAlpha(0.5);
+        console.log('INDEX: PlayBtn diaktifkan di sini', { isPaid, newUser });
+      }
+      
+      // Disable login button temporarily
+      document.getElementById("loginBtn").disabled = true;
+      
+      // Return to SplashScene
+      setTimeout(() => {
+        //window.game.scene.start(`${window.BACKEND_URL}/Scenes/SplashScene.js`);
+        window.game.scene.start("SplashScene"); // ✅ BENAR
+        document.getElementById("loginBtn").disabled = false;
+        console.log('🏠 Logout complete - Returned to SplashScene');
+      }, 500);
+    }
+    
+    // Show success message
+    if (window.showSuccessNotification) {
+      showSuccessNotification('👋 Logout Successful - See you next time!');
+    }
+    
+    console.log('✅ Enhanced logout complete');
+    
+  } catch (error) {
+    console.error('❌ Logout error:', error);
+    
+    // Force logout anyway
+    showLoginForm();
+     
+  }
+} 
+   
+// ✅ ADD MISSING UTILITY FUNCTIONS:
+function stopPaymentMonitoring() {
+  if (paymentCheckInterval) {
+    clearInterval(paymentCheckInterval);
+    paymentCheckInterval = null;
+    console.log('🔄 Payment monitoring stopped');
+  }
+}
+
+// mulai co 4.1
+  // Cek apakah sudah main minimal 3 ronde (atau sesuai logic kamu)
+  //const isGameOver = newScore === 0 && history.hasPlayedBefore && history.totalGamesPlayed >= 3;
+
+  // Update scoreText di Level01Scene (format 00000)
+  if (window.Phaser && window.game && window.game.scene && window.game.scene.getScene) {
+    const level01 = window.game.scene.getScene("Level01Scene");
+    if (level01 && level01.scene && level01.scene.isActive && level01.scene.isActive()) {
+      if (typeof level01.level01Score !== 'undefined') {
+        level01.level01Score = newScore;
+      }
+      if (level01.scoreText && typeof level01.scoreText.setText === 'function') {
+        level01.scoreText.setText(newScore.toString().padStart(5, '0'));
+      }
+    }
+      // Kunci tombol & tampilkan image game over jika level01Score 0 dan pemain lama
+     // if (newScore === 0 && history.hasPlayedBefore) {
+      if (newScore === 0 &&history.hasPlayedBefore && (history.totalGamesPlayed || 0) >= 3) { // <-- hanya game over jika sudah main 3x
+      updatePlayerGameHistory(email, {
+      gameOvers: history.gameOvers + 1
+      }); 
+      //if (isGameOver) {
+       setTimeout(() => {
+       const level01 = window.game?.scene?.getScene("Level01Scene");
+       if (level01) {
+        // non aktif playbtn (burem)
+        if (level01.playBtn) {
+          level01.playBtn.disableInteractive();
+          level01.playBtn.setAlpha(0.5);
+          console.log('INDEX: PlayBtn diaktifkan di sini', { isPaid, newUser });
+        }
+        // non aktif 10 puzzle munculkan pesan warning Game Over (sonnet)
+        if (level01.lv01Puzzle10Btn) {
+          level01.lv01Puzzle10Btn.disableInteractive();
+          level01.lv01Puzzle10Btn.setAlpha(0.5);
+        }
+        // Tampilkan image Game Over Lusi
+        if (typeof level01.showGameOverImage === 'function') {
+         // level01.showGameOverImage();
+        //} else if (level01.add && level01.textures.exists('gameOver')) {
+          //level01.add.image(960, 540, 'gameOver').setDepth(9999).setOrigin(0.5);
+        }
+      }
+      // Tambahan: pastikan Play tetap terkunci
+    if (window.lockPlayButton) window.lockPlayButton(); 
+    });
+  }
+  console.log('📊 level01Score updated for', email, newScore);
+}
+         
+/* ganti fungsi lama lockPlayAndShowGameOver */
+window.lockPlayAndShowGameOver = function(retry = 0) {
+  // Hindari loop tak berujung
+  if (retry > 20) {
+    console.log('[lockPlay] abort: scene not ready');
+    return;
+  }
+
+  setTimeout(() => {
+    const game = window.game;
+    const scene = game?.scene?.getScene('Level01Scene');
+
+    // Scene belum siap → jadwalkan ulang
+    if (!scene || !scene.sys || scene.sys.isDestroyed) {
+      return window.lockPlayAndShowGameOver(retry + 1);
+    }
+
+    // Bukan kondisi lock sesungguhnya → keluar
+    const paying = localStorage.getItem('isPaying') === 'true';
+    const realGameOver = (scene.isGameOver === true) && ((scene.level01Score || 0) === 0);
+    if (!paying && !realGameOver) {
+      console.log('[lockPlay] skip: not paying & not real game over');
+      return;
+    }
+
+    // Tombol 10 puzzle ada?
+    if (scene.lv01Puzzle10Btn && scene.lv01Puzzle10Btn.active) {
+      scene.lv01Puzzle10Btn.disableInteractive();
+      scene.lv01Puzzle10Btn.setAlpha(0.5);
+    }
+
+    // Lock playBtn kalau sudah dibuat
+    if (scene.playBtn && scene.playBtn.active) {
+      scene.playBtn.disableInteractive();
+      scene.playBtn.setAlpha(0.5);
+    }
+
+    window.lockPlayButton?.(); // jika masih diperlukan
+
+    console.log('[lockPlay] applied');
+  }, 0);
+};
+
+
+    // ✅ COMPREHENSIVE SAFETY CHECK:
+    if (window.Phaser && 
+        window.game && 
+        window.game.scene && 
+        window.game.scene.getScene &&
+        typeof window.game.scene.getScene === 'function') {
+      const level01 = window.game.scene.getScene("Level01Scene");
+      if (level01 && 
+          level01.scene && 
+          level01.scene.isActive &&
+          level01.scene.isActive()) {
+        
+        // ✅ PROPER LOGIC: New, Active, or Paid Users get access
+        if (newUser || winUser || lossUser) {
+          let userType = 'UNKNOWN';
+          if (newUser) userType = 'NEW';
+          else if (winUser) userType = 'ACTIVE';
+          else if (lossUser) userType = 'LOSS';
+          console.log('✅ Unlocking game - User type:', userType);
+          
+          // === UNLOCK PLAY BUTTON ===
+          //if (level01.playBtn) {
+            //level01.playBtn.setInteractive();
+            //level01.playBtn.setAlpha(1);
+          //}
+          
+          // === UNLOCK 10 PUZZLE BUTTON ===
+          if (level01.lv01Puzzle10Btn) {
+            level01.lv01Puzzle10Btn.setInteractive();
+            level01.lv01Puzzle10Btn.setAlpha(1);
+          }
+
+          // === UNLOCK FAVORITE MENUS (only for paid users) ===
+          if (isPaid) {
+            // Only unlock favorite music for paid users
+            if (level01.musicNotes && Array.isArray(level01.musicNotes)) {
+              level01.musicNotes.forEach(note => note.setInteractive({ useHandCursor: true }));  
+            }
+            if (level01.airBtn) level01.airBtn.setInteractive();
+            if (level01.grassL1L1Btn && level01.grassL1L1Btn.active) {
+              level01.grassL1L1Btn.setInteractive({ useHandCursor: true });
+              level01.grassL1L1Btn.setAlpha(1);
+            }
+            if (level01.carrotBtn) level01.carrotBtn.setInteractive();
+            if (level01.appleBtn) level01.appleBtn.setInteractive();
+          } else {
+            // Keep favorite menus interactive for purchase
+            if (level01.musicNotes && Array.isArray(level01.musicNotes)) {
+              level01.musicNotes.forEach(note => note.setInteractive({ useHandCursor: true }));
+            }
+            if (level01.airBtn) level01.airBtn.setInteractive();
+            if (level01.grassL1L1Btn && level01.grassL1L1Btn.active) {
+              level01.grassL1L1Btn.setInteractive();
+              level01.grassL1L1Btn.setAlpha(0.7);
+            }
+            if (level01.carrotBtn) level01.carrotBtn.setInteractive();
+            if (level01.appleBtn) level01.appleBtn.setInteractive();
+          }
+          
+          // === SUCCESS NOTIFICATION ===
+          if (window.showSuccessNotification && isPaid) {
+            const methodText = method === 'paypal' ? 'PayPal' : 
+                             method === 'xsolla' ? 'Xsolla' : 
+                             method || 'System';
+            showSuccessNotification(`✅ Game Unlocked via ${methodText} - Ready to Play!`);
+          }
+          } else if (lossUser) {
+          console.log('🔒 Locking game - Loss user without payment');
+          
+          // === LOCK PLAY BUTTON ===
+          if (level01.playBtn) {
+            level01.playBtn.disableInteractive();
+            level01.playBtn.setAlpha(0.5);
+          }
+          
+          // === LOCK 10 PUZZLE BUTTON ===
+          if (level01.lv01Puzzle10Btn) {
+            level01.lv01Puzzle10Btn.disableInteractive();
+            level01.lv01Puzzle10Btn.setAlpha(0.5);
+          }
+          
+          // === KEEP FAVORITE MENUS INTERACTIVE (for purchase) ===
+          if (level01.musicNotes && Array.isArray(level01.musicNotes)) {
+            level01.musicNotes.forEach(note => note.setInteractive({ useHandCursor: true }));
+          }
+          if (level01.airBtn) level01.airBtn.setInteractive();
+          if (level01.grassL1L1Btn && level01.grassL1L1Btn.active) {
+            level01.grassL1L1Btn.setInteractive();
+            level01.grassL1L1Btn.setAlpha(0.5);
+          }
+          if (level01.carrotBtn) level01.carrotBtn.setInteractive();
+          if (level01.appleBtn) level01.appleBtn.setInteractive();
+          
+          // === STOP FAVORITE MUSIC ===
+          if (level01.currentFavMusic && level01.currentFavMusic.isPlaying) {
+            level01.currentFavMusic.stop();
+          }
+           // === PLAY MAIN MUSIC ===
+          if (level01.mainMusic && !level01.mainMusic.isPlaying) {
+            level01.mainMusic.play({ loop: true });
+          } else if (level01.mainMusic && level01.mainMusic.isPaused) {
+            level01.mainMusic.resume();
+          }
+          
+          console.log('🔒 Game locked - Loss user needs to purchase');
+        }
+      } else {
+        console.log(`🎮 Level01Scene not ready - Payment status: ${isPaid ? 'paid' : 'unpaid'}`);
+      }
+    } else {
+      console.log(`🎮 Phaser not ready - Payment status: ${isPaid ? 'paid' : 'unpaid'}`);
+    }
+
+
+
+document.addEventListener('visibilitychange', async () => {
+  if (window.SandboxRuntime?.mode === 'sandbox') return;
+  if (document.visibilityState === 'visible') {
+    // 2. Sync payment status
+    const email = localStorage.getItem('email');
+    if (email) {
+      const paymentData = await window.checkPaymentStatusFromBackend(email);
+      window.updateGamePaymentStatus(paymentData.isPaid, paymentData.method);
+    }
+  }
+}); 
+
+// ✅ ADD GAME READY CHECK FUNCTION:
+function waitForGameReady(callback, maxAttempts = 10) {
+  let attempts = 0;
+  let completed = false;
+  
+  const checkReady = () => {
+    if (completed) return; // Early exit if already completed
+    
+    attempts++;
+    
+    if (window.Phaser && 
+        window.game && 
+        window.game.scene && 
+        window.game.scene.getScene &&
+        typeof window.game.scene.getScene === 'function') {
+
+      const level01 = window.game.scene.getScene("Level01Scene");
+      if (level01 && level01.scene && level01.scene.isActive) {
+        console.log('✅ Game ready - executing callback');
+        completed = true;
+        callback();
+      } else if (attempts < maxAttempts) {
+        console.log(`⏳ Waiting for game ready (attempt ${attempts}/${maxAttempts})`);
+        setTimeout(checkReady, 500);
+      } else {
+        console.log('❌ Game ready timeout - executing callback anyway');
+        completed = true;
+        callback();
+      }
+    } else if (attempts < maxAttempts) {
+      console.log(`⏳ Waiting for Phaser ready (attempt ${attempts}/${maxAttempts})`);
+      setTimeout(checkReady, 500);
+    } else {
+      console.log('❌ Phaser ready timeout - executing callback anyway');
+      completed = true;
+      callback();
+    }
+  };
+  
+  checkReady();
+}
+
+// UPDATEGAMESCORE DI HAPUS KARENA DI SPLASHSCENE.JS SUDAH ADA UPDATEUSERPROGRESS
+
+// ✅ SAFE PAYMENT STATUS UPDATE FUNCTION:
+function safeUpdatePaymentStatus(email) {
+  waitForGameReady(async () => {
+    const paymentData = await window.checkPaymentStatusFromBackend(email);
+    window.updateGamePaymentStatus(paymentData.isPaid, paymentData.method);
+  });
+}
+
+// ✅  ENTER KEY HANDLERS:
+document.getElementById('emailInput').addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    if (!loginInProgress) {
+      document.getElementById('loginBtn').click();
+    }
+  }
+});
+
+// ✅ ERROR HANDLING & MONITORING:
+window.addEventListener('error', (e) => {
+  //console.error('🚨 Global error caught:', e.error);
+  console.error('🔥 Global error caught:', e.message || e.error || 'Unknown error', e);
+});
+
+window.addEventListener('unhandledrejection', (e) => {
+  console.error('🚨 Unhandled promise rejection:', e.reason);
+});
+
+// ✅ CLEANUP ON PAGE UNLOAD:
+window.addEventListener('beforeunload', () => {
+  stopPaymentMonitoring();
+});
+
+console.log('🚂 Gerbong kereta enhanced login system ready!');
+console.log('✅ Enhanced Black Horse Puzzle system initialized');
+
+// ✅ MISSING MESSAGES & NOTIFICATIONS SYSTEM:
+// Function to show login required message
+function showLoginRequiredMessage() {
+  const message = document.createElement('div');
+ 
+  
+  document.body.appendChild(message);
+  
+  // Auto remove after 5 seconds
+  setTimeout(() => {
+    if (document.getElementById('login-required-msg')) {
+      document.getElementById('login-required-msg').remove();
+    }
+  }, 5000);
+}
+
+
+// Function to show please wait message
+function showPleaseWaitMessage(text = 'Please wait...') {
+  // Remove existing wait message
+  const existing = document.getElementById('please-wait-msg');
+  if (existing) existing.remove();
+  
+  const message = document.createElement('div');
+  message.id = 'please-wait-msg';
+  message.style.cssText = `
+    position: fixed; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(0, 0, 0, 0.8);
+    border: 2px solid #00eaff;
+    border-radius: 12px;
+    padding: 15px 25px;
+    color: #00eaff;
+    font-size: 16px;
+    text-align: center;
+    z-index: 10000;
+    box-shadow: 0 0 15px #00eaff40;
+    font-family: 'Segoe UI', sans-serif;
+  `;
+  
+  message.innerHTML = `
+    <div style="margin-bottom: 10px;">⏳</div>
+    <div>${text}</div>
+    <div style="color: #ccc; font-size: 14px; margin-top: 5px;">Please Wait...</div>
+  `;
+  
+  document.body.appendChild(message);
+  return message;
+}
+
+// Function to hide please wait message
+function hidePleaseWaitMessage() {
+  const message = document.getElementById('please-wait-msg');
+  if (message) {
+    message.remove();
+  }
+}
+//============================  =========================
+
+
+// ✅ DONATION OVERLAY FUNCTION
+// This function creates a donation overlay with options to donate via PayPal or Ko-fi
+
+ // ✅ DONATION OVERLAY FUNCTION:
+window.showDonation = function() {
+  if (window.SandboxRuntime?.mode === 'sandbox') {
+    alert('Donations are unavailable in Sandbox.');
+    return;
+  }
+  console.log('🎁 Showing donation overlay...');
+  
+  // Remove existing donation overlay
+  const existing = document.getElementById('donation-overlay');//donation-modal
+  if (existing) existing.remove();
+  
+  // Create donation overlay
+  const overlay = document.createElement('div');//const modal ---modal kembalikan ke overlay
+  overlay.id = 'donation-overlay';
+  overlay.style.cssText = `
+    position: fixed; top: 0; left: 0;
+    width: 100vw; height: 100vh;
+    background: rgba(0, 0, 0, 0.8);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 2000;
+    font-family: 'Segoe UI', sans-serif;
+  `;
+  
+  const donationBox = document.createElement('div');
+  donationBox.style.cssText = `
+    background: rgba(30, 34, 44, 0.95);
+    border: 2px solid #00eaff;
+    border-radius: 12px;
+    padding: 30px;
+    text-align: center;
+    max-width: 400px;
+    box-shadow: 0 0 20px #00eaff60;
+  `;
+  
+  donationBox.innerHTML = `
+    <div style="color: #00eaff; font-size: 24px; font-weight: bold; margin-bottom: 20px;">
+      🎁 Support Development
+    </div>
+    <div style="color: #fff; font-size: 16px; margin-bottom: 20px; line-height: 1.5;">
+      Help us create more amazing puzzles!<br>
+      Your support means everything to us.<br><br>
+      <span style="color: #ccc;">Bantu kami membuat puzzle yang lebih menakjubkan!</span>
+    </div>
+    <div style="margin-bottom: 20px;">
+      <button onclick="window.open('https://paypal.me/arselco')" 
+              style="background: #0070ba; color: white; border: none; padding: 12px 24px; border-radius: 6px; cursor: pointer; font-weight: bold; margin: 5px;">
+        💳 PayPal
+      </button>
+      <button id="kofi-donate-btn" 
+              style="background: #ff5722; color: white; border: none; padding: 12px 24px; border-radius: 6px; cursor: pointer; font-weight: bold; margin: 5px;">
+        ☕ Ko-fi
+      </button>
+    </div>
+    <button id="close-donation-btn" 
+            style="background: #666; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer;">
+      Close
+    </button>
+  `;
+
+  overlay.appendChild(donationBox);
+  document.body.appendChild(overlay);
+
+  // Tombol close hanya menutup panel
+  document.getElementById('close-donation-btn').onclick = function() {
+    overlay.remove();
+  };
+
+
+  // Pastikan id di HTML: <button id="paypal-donate-btn" ...>
+const paypalBtn = document.getElementById('paypal-donate-btn');
+if (paypalBtn) {
+  paypalBtn.onclick = function() {
+    window.open('https://paypal.me/arselco', '_blank');
+  };
+}
+
+
+  // Tombol Ko-fi tampilkan pesan proses
+  document.getElementById('kofi-donate-btn').onclick = function() {
+    overlay.remove();
+    showSuccessNotification('Payment with Ko-fi is in process. Please wait for the next update!');
+  };
+
+  // Close on outside click
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) {
+      overlay.remove();
+    }
+  });
+  
+  console.log('✅ Donation overlay displayed');
+};
+
+
+// batas donation
+
+// Function to show success notification
+function showSuccessNotification(text) {
+  const notification = document.createElement('div');
+  notification.style.cssText = `
+    position: fixed; top: 20px; right: 20px;
+    background: rgba(0, 200, 0, 0.9);
+    color: white; padding: 12px 18px;
+    border-radius: 8px; z-index: 999999;
+    font-size: 14px; font-weight: bold;
+    box-shadow: 0 4px 12px rgba(0, 200, 0, 0.3);
+    transform: translateX(100%);
+    transition: transform 0.3s ease;
+  `;
+  notification.textContent = text;
+  document.body.appendChild(notification);
+  
+  // Slide in
+  setTimeout(() => {
+    notification.style.transform = 'translateX(0)';
+  }, 100);
+  
+  // Auto remove
+  setTimeout(() => {
+    notification.style.transform = 'translateX(100%)';
+    setTimeout(() => notification.remove(), 300);
+  }, 3000);
+}
+
+// Function to show error notification
+function showErrorNotification(text) {
+  const notification = document.createElement('div');
+  notification.style.cssText = `
+    position: fixed; top: 50px; right: 30px;
+    background: rgba(200, 0, 0, 0.9);
+    color: white; padding: 12px 18px;
+    border-radius: 8px; z-index: 9999;
+    font-size: 14px; font-weight: bold;
+    box-shadow: 0 4px 12px rgba(200, 0, 0, 0.3);
+    transform: translateX(100%);
+    transition: transform 0.3s ease;
+  `;
+  notification.textContent = text;
+  document.body.appendChild(notification);
+  
+  // Slide in
+  setTimeout(() => {
+    notification.style.transform = 'translateX(0)';
+  }, 100);
+  
+  // Auto remove
+  setTimeout(() => {
+    notification.style.transform = 'translateX(100%)';
+    setTimeout(() => notification.remove(), 300);
+  }, 4000);
+}
+
+// Function to check game access and show appropriate message
+function checkGameAccess() {
+  const email = localStorage.getItem("email");
+  
+  if (!email) {
+    // No login - show login required message
+    showLoginRequiredMessage();
+    return false;
+  }
+  
+  // Check payment status
+  const urlParams = new URLSearchParams(window.location.search);
+  const hasPaid = urlParams.get('paid') === '1';
+  const hasPaypalPayment = urlParams.get('paypal_paid') === '1' || 
+                           urlParams.get('paypal_success') === 'true';  
+  
+  if (!hasPaid) {
+    // No payment - show payment required message  
+    showPaymentRequiredMessage();
+    return false;
+  }
+  
+  return true;
+}
+
+// Function to show payment required message
+function showPaymentRequiredMessage() {
+  // ✅ CHECK IF GAME IS ACTUALLY OVER:
+  const email = localStorage.getItem("email");
+  
+  if (email) {
+    const isGameOver = localStorage.getItem(`gameOver_${email}`) === 'true';
+    if (!isGameOver) {
+      console.log('🎮 Game not over yet - message blocked');
+      return;
+    }
+  }
+   // ✅ CHECK IF PAYMENT ALREADY MADE:
+  const urlParams = new URLSearchParams(window.location.search);
+  const hasPaid = urlParams.get('paid') === '1' || 
+                     urlParams.get('paypal_paid') === '1' || 
+                     urlParams.get('paypal_success') === 'true';
+  
+  if (hasPaid) {
+    console.log('💳 Payment already made - message blocked');
+    return;
+  }
+    console.log('💀 Game over + No payment - showing purchase message');
+
+  // ✅ CREATE MESSAGE: isinya di hapus ada di notepad
+  const message = document.createElement('div');
+ 
+  
+  document.body.appendChild(message);
+  
+  // Auto remove after 5 seconds
+  setTimeout(() => {
+    if (document.getElementById('payment-required-msg')) {
+      document.getElementById('payment-required-msg').remove();
+    }
+  }, 2000);
+};
+
+// ✅ GLOBAL ACCESS TO FUNCTIONS:
+window.checkGameAccess = checkGameAccess;
+window.showLoginRequiredMessage = showLoginRequiredMessage;
+window.showPaymentRequiredMessage = showPaymentRequiredMessage;
+window.showPleaseWaitMessage = showPleaseWaitMessage;
+window.hidePleaseWaitMessage = hidePleaseWaitMessage;
+window.showSuccessNotification = showSuccessNotification;
+window.showErrorNotification = showErrorNotification;
+
+
+// ✅ AUTO-SYNC FUNCTION: Sinkronisasi progress ke backend setiap 1 menit
+window._autoSyncIntervalId = null;
+window.startAutoSync = function(email) {
+  if (window._autoSyncIntervalId) {
+    clearInterval(window._autoSyncIntervalId);
+  }
+  if (!email) return;
+  window._autoSyncIntervalId = setInterval(async function() {
+    try {
+      console.log('🔄 [AutoSync] Syncing progress to backend...');
+      await syncProgressFromBackend(email);
+    } catch (err) {
+      console.error('❌ [AutoSync] Failed to sync:', err);
+    }
+  }, 60000); // 1 menit
+  console.log('✅ [AutoSync] Started auto-sync every 1 minute for', email);
+};
+
+console.log('✅ Enhanced notification system initialized');
+console.log('🔔 All user feedback messages ready!');
+
+</script>
+<!--message for maintenance time-->
+
+</body>
+</html>
