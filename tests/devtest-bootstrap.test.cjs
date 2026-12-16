@@ -10,11 +10,15 @@ const bootstrap = fs.readFileSync(path.join(root, 'sandboxRoundOneBootstrap.js')
 const origin = 'https://arselcosm-blackhorse.github.io';
 const project = '/L1S1V2-BlackHorsePuzzle-DevTest-Public/';
 
-function run({ actualOrigin = origin, pathname = project, controlled = false, changeConfig } = {}) {
+function run({ actualOrigin = origin, pathname = project, controlled = false, changeConfig, onBanner } = {}) {
   const window = { location: { origin: actualOrigin, pathname } };
   const context = {
     window, navigator: { serviceWorker: controlled ? { controller: {} } : {} },
-    document: { addEventListener() {} }, console: { error() {} }
+    document: {
+      addEventListener(name, callback) { if (onBanner && name === 'DOMContentLoaded') callback(); },
+      createElement: () => ({ style: {} }),
+      body: { appendChild: banner => onBanner(banner) }
+    }, console: { error() {} }
   };
   vm.runInNewContext(config, context);
   if (changeConfig) changeConfig(window);
@@ -30,6 +34,17 @@ test('DevTest defaults to the dedicated Sandbox backend and paid test mode', () 
     assert.equal(window.SandboxRuntime.paidRoundIntegration, true);
     assert.equal(window.SandboxBootstrapError, undefined);
   }
+});
+
+test('the compact banner keeps the Sandbox warning and configuration errors visible', () => {
+  let banner;
+  run({ onBanner: value => { banner = value; } });
+  assert.match(banner.textContent, /SANDBOX.*NO REAL MONEY/);
+  assert.match(banner.style.cssText, /left:max\(8px,calc\(50vw - 75vh \+ 8px\)\)/);
+  assert.match(banner.style.cssText, /max-width:min\(24vw,36vh\)/);
+  assert.match(banner.style.cssText, /pointer-events:none/);
+  run({ controlled: true, onBanner: value => { banner = value; } });
+  assert.match(banner.textContent, /not configured safely/);
 });
 
 test('DevTest never falls back to Live on wrong origin, path, backend, or service worker', () => {

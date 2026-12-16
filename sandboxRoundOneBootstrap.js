@@ -22,9 +22,11 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     const banner = document.createElement('div');
-    banner.textContent = window.SandboxBootstrapError || 'SANDBOX PAYMENT TEST - NO REAL MONEY';
-    banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483647;' +
-      'padding:8px;background:#713f12;color:white;text-align:center;font-weight:bold';
+    banner.textContent = window.SandboxBootstrapError || 'SANDBOX - NO REAL MONEY';
+    banner.style.cssText = 'position:fixed;top:0;left:max(8px,calc(50vw - 75vh + 8px));' +
+      'width:max-content;max-width:min(24vw,36vh);box-sizing:border-box;z-index:2147483647;' +
+      'padding:4px 8px;background:#713f12;color:white;text-align:center;' +
+      'font-size:13px;font-weight:bold;pointer-events:none';
     document.body.appendChild(banner);
   });
 })();
